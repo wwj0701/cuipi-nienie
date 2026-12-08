@@ -14,7 +14,7 @@ const inStar = (x, y, cx, cy, s) => { const dx = x - cx, dy = y - cy; return Mat
 const YAM = (len, thick, bend, rot, sd) => ({ len, thick, bend, rot, sd });
 const yamIn = o => { const ca = Math.cos(o.rot), sa = Math.sin(o.rot);
   return (x, y) => { const u = x * ca + y * sa, v = -x * sa + y * ca, t = u / o.len; if (t <= -1 || t >= 1) return false;
-    const prof = o.thick * Math.pow(1 - t * t, t < 0 ? 0.78 : 0.42) * (1 + 0.05 * Math.sin(t * 7 + o.sd) + 0.035 * Math.sin(t * 16 + o.sd * 2.3));
+    const prof = o.thick * Math.pow(1 - t * t, t < 0 ? 0.78 : 0.42) * (1 + 0.05 * Math.sin(t * 7 + o.sd) + 0.014 * Math.sin(t * 12 + o.sd * 2.3));
     return Math.abs(v - o.bend * (t * t - 0.3)) < prof; }; };
 
 // 蛋形：上窄下宽（tp 越大越尖）
