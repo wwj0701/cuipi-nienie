@@ -65,7 +65,8 @@ function coinsUI(){ $('coinChip').textContent = S.coins; }
 const SALT = 'cpnn·捏一下';
 const sig = (...a) => hash(SALT + a.join('.')).toString(36).slice(-5);
 const PUBLIC = 'https://wwj0701.github.io/cuipi-nienie/';
-const BASE = /github\.io$|^localhost$|^127\.0\.0\.1$/.test(location.hostname) ? location.origin + location.pathname : PUBLIC;
+const OWN_SITE = /github\.io$|^localhost$|^127\.0\.0\.1$/.test(location.hostname);
+const BASE = OWN_SITE ? location.origin + location.pathname : PUBLIC;
 const link = (k, parts) => `${BASE}?${k}=${parts.join('.')}&n=${encodeURIComponent(S.me.name)}`;
 const L = {
   invite: () => link('i', [S.me.id]),
@@ -169,7 +170,7 @@ function dataFile(data){ const [h, b] = data.split(','), bin = atob(b), u = new 
 function showPoster(cv, url, text, note){
   const data = cv.toDataURL('image/jpeg', 0.9); pv = { url, text, data };
   $('pvImg').src = data; $('pvSave').href = data; $('pvNote').textContent = note || '手机上长按图片，可以保存或者直接发给好友';
-  $('pvShare').hidden = !(navigator.share && coarse()); openModal('poster'); }
+  $('pvShare').hidden = !(navigator.share && coarse()); $('pvSave').hidden = !OWN_SITE; openModal('poster'); }
 function posterShare(){ if (!pv) return; let file = null; try { file = dataFile(pv.data); } catch (e){}
   const p = file && navigator.canShare && navigator.canShare({ files: [file] }) ? navigator.share({ files: [file], title: '脆皮捏捏铺', text: pv.text + pv.url }) : navigator.share({ title: '脆皮捏捏铺', text: pv.text, url: pv.url });
   p.catch(e => { if (!e || e.name !== 'AbortError') copyText(pv.text + pv.url).then(ok => ok && toast('链接已复制，去微信粘贴发给好友')); }); }
