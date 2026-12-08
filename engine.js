@@ -79,6 +79,14 @@ const FILL = {
   syrup:   { label: '焦糖蜜', col: '214,116,24', yld: 0.12, flow: 1.4, gloss: 0.95, shin: 70, sss: 0.75 },
   yolk:    { label: '流油蛋黄', col: '255,146,26', yld: 0.24, flow: 1.1, gloss: 0.85, shin: 52, sss: 0.6 },
   magma:   { label: '岩浆', col: '255,92,18', yld: 0.18, flow: 1.25, gloss: 0.9, shin: 60, sss: 0.85 },
+  juice:   { label: '橙汁', col: '255,156,30', yld: 0.08, flow: 1.5, gloss: 0.95, shin: 70, sss: 0.85 },
+  lychee:  { label: '荔枝汁', col: '250,248,236', yld: 0.1, flow: 1.45, gloss: 0.95, shin: 70, sss: 0.9 },
+  mango:   { label: '芒果泥', col: '255,178,28', yld: 0.26, flow: 1.05, gloss: 0.7, shin: 40, sss: 0.6 },
+  persimmon:{ label: '柿子流心', col: '255,124,24', yld: 0.2, flow: 1.15, gloss: 0.85, shin: 52, sss: 0.75 },
+  cheese:  { label: '热芝士', col: '255,204,64', yld: 0.32, flow: 1.0, gloss: 0.7, shin: 40, sss: 0.45 },
+  soup:    { label: '汤汁', col: '250,212,130', yld: 0.06, flow: 1.6, gloss: 0.95, shin: 72, sss: 0.7 },
+  mash:    { label: '土豆泥', col: '255,232,160', yld: 0.55, flow: 0.8, gloss: 0.22, shin: 14, sss: 0.3 },
+  avocado: { label: '牛油果泥', col: '196,212,96', yld: 0.48, flow: 0.85, gloss: 0.35, shin: 20, sss: 0.35 },
   twinkle: { label: '闪粉奶油', col: '255,238,250', yld: 0.55, flow: 0.85, gloss: 0.35, shin: 20, sss: 0.3, glitter: 1 }
 };
 
@@ -239,7 +247,10 @@ class Dough {
   constructor(def, withCracks){ this.def = def; const m = this.m = def.mt ? Object.assign({}, MAT[def.mat], def.mt) : MAT[def.mat]; const poly = silhouette(def), seg = poly.map((a, i) => [a, poly[(i + 1) % poly.length]]);
     const P = this.P = new Float32Array(V * 2), Z = this.Z = new Float32Array(V), M = this.M = new Uint8Array(V), zmax = this.zmax = m.zmax * (def.z || 1);
     for (let j = 0; j < N1; j++) for (let i = 0; i < N1; i++){ const k = j * N1 + i, x = -EXT + i * HH, y = -EXT + j * HH; P[2 * k] = x; P[2 * k + 1] = y;
-      if (def.inside(x, y)){ M[k] = 1; let d = 9; for (const s of seg) d = Math.min(d, segD(x, y, s[0], s[1])); if (def.hole) d = Math.min(d, Math.hypot(x - def.hole[0], y - def.hole[1]) - def.hole[2]); const t = Math.min(1, d / 0.42); Z[k] = zmax * Math.sqrt(t * (2 - t)); } }
+      if (def.inside(x, y)){ M[k] = 1; let d = 9; for (const s of seg) d = Math.min(d, segD(x, y, s[0], s[1])); if (def.hole) d = Math.min(d, Math.hypot(x - def.hole[0], y - def.hole[1]) - def.hole[2]); Z[k] = d; } }
+    // 饱满：不是平顶的枕头，而是一整颗圆鼓鼓的——边上圆角收得快，中间一直鼓到最高点（像真的面包、汤圆、鸡蛋）
+    { let dm = 0.05; for (let k = 0; k < V; k++) if (M[k]) dm = Math.max(dm, Z[k]); const pf = def.plump ?? 1.28, rr = Math.min(0.3, dm * 0.7);
+      for (let k = 0; k < V; k++) if (M[k]){ const d = Z[k], t1 = Math.min(1, d / rr), t2 = Math.min(1, d / dm); Z[k] = zmax * pf * (0.3 * Math.sqrt(t1 * (2 - t1)) + 0.7 * Math.sqrt(t2 * (2 - t2))); } }
     // 甜甜圈中间的洞：馅不往里流、不往里堆（不然会在洞里积成一颗红球）
     this.bar = null; if (def.hole){ this.bar = new Uint8Array(V); for (let k = 0; k < V; k++) if (!M[k] && Math.hypot(P[2 * k] - def.hole[0], P[2 * k + 1] - def.hole[1]) < def.hole[2] + 0.02) this.bar[k] = 1; }
     this.P0 = P.slice(); this.Z0 = Z.slice();
@@ -589,11 +600,11 @@ const FS = '#ifdef GL_FRAGMENT_PRECISION_HIGH\n#define HP highp\n#else\n#define 
   'vec3 rv=vec3(2.0*n.z*n.x,2.0*n.z*n.y,2.0*n.z*n.z-1.0);float rs=dot(rv,normalize(vec3(-0.46,-0.58,0.67)));' +
   'float box=smoothstep(0.78,0.97,rs);float hot=smoothstep(0.95,0.995,rs);float fr=pow(gz,2.6);float kick=smoothstep(0.6,0.95,dot(rv,normalize(vec3(0.75,0.4,0.52))));' +
   // 蜡壳：暗面不是变灰而是更饱和（光在蜡里走了一段），亮面一层缎面的柔光
-  'float ws=clamp((nl+0.45)/1.45,0.0,1.0);vec3 tnt=mix(vec3(1.0),base/(max(max(base.r,base.g),base.b)+0.03),0.5);' +
-  'vec3 litS=base*mix(tnt*0.6+0.04,vec3(1.07),ws)*(0.8+0.2*vA);' +
+  'float ws=smoothstep(0.0,1.0,clamp((nl+0.32)/1.3,0.0,1.0));vec3 tnt=mix(vec3(1.0),base/(max(max(base.r,base.g),base.b)+0.03),0.55);' +
+  'vec3 litS=base*mix(tnt*0.5+0.05,vec3(1.0),ws)*(0.8+0.2*vA);' +
   'litS+=(box*(0.07+0.2*uW.x)+hot*0.32*uW.x*uW.x+fr*(0.05+0.1*uW.x)+kick*0.04)*(0.7+0.3*vA);' +
   // 面团：奶白透光、暗部偏暖；湿的芯（流心）有大片湿亮反光
-  'float dw=clamp((nl+0.6)/1.6,0.0,1.0);vec3 sss=mix(mix(vec3(0.86,0.79,0.77),vec3(0.95,0.87,0.83),uK.z),vec3(1.0),dw);' +
+  'float dw=smoothstep(0.0,1.0,clamp((nl+0.45)/1.45,0.0,1.0));vec3 sss=mix(mix(vec3(0.86,0.79,0.77),vec3(0.95,0.87,0.83),uK.z),vec3(1.0),dw);' +
   'vec3 litD=base*(0.8+0.25*dw)*sss*(1.0-(1.0-vA)*0.5)+uK.y*fr*1.2+(box*0.45+hot*0.7)*uK.x*0.75+box*0.02;' +
   'vec3 col=mix(litS,litD,soft)*(1.0-0.22*sink*(1.0-cr.a))*mix(vec3(1.0),vec3(0.36,0.3,0.31),deep*0.75*(1.0-cr.a));' +
   // 闪粉：一粒粒的闪点，面一动（法线变了）就换一批亮，自己也会慢慢闪

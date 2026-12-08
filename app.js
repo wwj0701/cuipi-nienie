@@ -212,12 +212,12 @@ function buyUnlock(id){ const d = byId[id]; if (!d || !locked(d) || S.coins < d.
 // ---- 货架 ----
 function buildShop(){
   const mats = [...new Set(ITEMS.map(d => d.mat))];
-  $('seg').innerHTML = [['all', '全部'], ['yam', '🍠 红薯'], ['fill', '💥 爆浆'], ['mix', '✨ 夹心料'], ['idea', '🧪 创意款'], ...mats.map(m => [m, MAT[m].label])].map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${k === filter}">${l}</button>`).join('');
+  $('seg').innerHTML = [['all', '全部'], ['nu', '🆕 新款'], ['yam', '🍠 红薯'], ['fill', '💥 爆浆'], ['mix', '✨ 夹心料'], ['idea', '🧪 创意款'], ...mats.map(m => [m, MAT[m].label])].map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${k === filter}">${l}</button>`).join('');
   $('seg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; filter = b.dataset.k; applyFilter(); });
   const grid = $('grid');
   grid.innerHTML = ITEMS.map(d => { const mx = mixOf(d);
-    return `<article class="card" data-id="${d.id}" data-mat="${d.mat}" data-fill="${d.fill ? 1 : ''}" data-mix="${mx.length ? 1 : ''}" data-yam="${d.yam ? 1 : ''}" data-idea="${d.idea ? 1 : ''}" style="--tint:${d.tint}">
-    <button class="pick" type="button" aria-label="把一颗${d.name}装进篮子"><canvas></canvas><span class="badge num" hidden></span>${d.lock ? '<span class="lockcap">🔒 隐藏款</span>' : ''}</button>
+    return `<article class="card" data-id="${d.id}" data-mat="${d.mat}" data-fill="${d.fill ? 1 : ''}" data-mix="${mx.length ? 1 : ''}" data-yam="${d.yam ? 1 : ''}" data-idea="${d.idea ? 1 : ''}" data-nu="${d.nu ? 1 : ''}" style="--tint:${d.tint}">
+    <button class="pick" type="button" aria-label="把一颗${d.name}装进篮子"><canvas></canvas><span class="badge num" hidden></span>${d.lock ? '<span class="lockcap">🔒 隐藏款</span>' : d.nu ? '<span class="lockcap newcap">新款</span>' : ''}</button>
     <div class="meta">
       <div class="row1"><h3>${d.name}</h3><span class="price num">${d.price}<small>币</small></span></div>
       <p class="matline"><i class="mdot" style="--mc:${MC[d.mat]}"></i>${MAT[d.mat].label}<span>${MAT[d.mat].feel}</span></p>
@@ -237,18 +237,19 @@ function buildShop(){
   const paint = () => grid.querySelectorAll('.card').forEach(c => { if (c.offsetParent) drawThumb(c.querySelector('canvas'), byId[c.dataset.id]); });
   let t = 0, lastW = 0; new ResizeObserver(() => { const w = grid.clientWidth; if (w === lastW) return; lastW = w; clearTimeout(t); t = setTimeout(paint, 80); }).observe(grid);
   const fills = ITEMS.filter(d => d.fill).length, mixes = ITEMS.filter(d => mixOf(d).length).length;
-  $('eyebrow').textContent = `新到咸鸭蛋 · 焦糖布蕾 · 紫晶洞 · ${ITEMS.length} 颗 · ${fills} 颗会爆浆 · ${mixes} 颗有夹心料`;
+  $('eyebrow').textContent = `新到剥壳荔枝 · 火鸡面溏心蛋 · 可剥玉米 · ${ITEMS.length} 颗 · ${fills} 颗会爆浆 · ${mixes} 颗有夹心料`;
   applyFilter(); }
 
 function applyFilter(){
   $('seg').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === filter));
   $('segNote').textContent = filter === 'all' ? '全都捏哪儿留哪儿、不回弹。芯按店里的叫法分七种：泥感绵密、胶感拉丝、超软蓬松、水感化开、丝滑细腻、麦芽糖黏糊、流心软糯。'
+    : filter === 'nu' ? '小红书上正火的：一刀切开的橙子、牛油果、猕猴桃，一排排能剥下来的玉米，剥了壳露出白果肉的荔枝，卧着溏心蛋的火鸡面，还有软乎乎的猫猫肉垫。全照真东西做，个个圆鼓鼓。'
     : filter === 'yam' ? '网上最火的那种：紫红的薯皮一捏裂成一大块一大块，橙红的流心从裂缝里鼓出来，一直捏会整根爆浆。'
     : filter === 'idea' ? '不是吃的，但摸起来、听起来都像真东西：一敲就开的晶洞石头、冻着气泡的老冰、透着岩浆的火山石、晒裂的泥块、刷了三十层蜡的黄油脆皮。'
     : filter === 'fill' ? '一直捏，越捏越鼓，壳一破里面的馅“噗”地爆出一大坨。套个袋子捏，馅会糊满袋子。'
-    : filter === 'mix' ? '面团里塞了料：珍珠、黑糖珍珠、泡沫粒、闪粉、星星亮片、珍珠岩。壳捏开了，珍珠会从裂缝里挤出来蹦到桌上，泡沫粒一捏就噗噗响，珍珠岩越捏越沙。'
+    : filter === 'mix' ? '面团里塞了料：珍珠、黑糖珍珠、泡沫粒、闪粉、珍珠岩。壳捏开了，珍珠会从裂缝里挤出来蹦到桌上，泡沫粒一捏就噗噗响，珍珠岩越捏越沙。'
     : `${MAT[filter].label}：${MAT[filter].feel}`;
-  $('grid').querySelectorAll('.card').forEach(c => { const show = filter === 'all' || (filter === 'fill' ? !!c.dataset.fill : filter === 'mix' ? !!c.dataset.mix : filter === 'yam' ? !!c.dataset.yam : filter === 'idea' ? !!c.dataset.idea : c.dataset.mat === filter); c.hidden = !show;
+  $('grid').querySelectorAll('.card').forEach(c => { const show = filter === 'all' || (filter === 'fill' ? !!c.dataset.fill : filter === 'mix' ? !!c.dataset.mix : filter === 'yam' ? !!c.dataset.yam : filter === 'nu' ? !!c.dataset.nu : filter === 'idea' ? !!c.dataset.idea : c.dataset.mat === filter); c.hidden = !show;
     const cv = c.querySelector('canvas'); if (show && !cv.dataset.p){ cv.dataset.p = 1; drawThumb(cv, byId[c.dataset.id]); } }); }
 
 function change(id, k){ if (k > 0 && locked(byId[id])) return; const n = Math.max(0, Math.min(9, (S.basket[id] || 0) + k));
