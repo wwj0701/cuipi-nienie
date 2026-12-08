@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>脆皮捏捏铺</title>
+<meta name="claude:search" content="捏脆皮捏捏的解压小游戏。25 种可爱捏捏（小兔、企鹅、皇冠青蛙、黑发妹妹、雪人、杯子蛋糕、菠萝包、熔岩巧克力……），彩色蜡壳包着白色面团，捏哪儿留哪儿不回弹。戳、按、捏、拉、揉五种手势：壳咔嚓裂开、越拉裂缝越宽露出白面团，碎皮掉一桌，还能揉进面团里。ASMR squishy 模拟器。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- 字体放到后台加载：国内打不开 Google 时页面也不会卡白屏，先用系统字体 -->
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800;900&family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<style>
+:root{
+  /* 方向：像新品发布页一样干净——大留白、黑色主按钮、毛玻璃条；可爱来自捏捏本身和一点草莓粉 */
+  --bg:#f5f5f7;
+  --surface:#ffffff;
+  --ink:#1d1d1f;
+  --mute:#6e6e73;
+  --line:#e2e2e7;
+  --accent:#ff4f7b;
+  --display:"Noto Sans SC","PingFang SC","Hiragino Sans GB",sans-serif;
+  --body:"Noto Sans SC","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  --num:"Nunito","Noto Sans SC",sans-serif;
+  --ease:cubic-bezier(.2,.8,.2,1);
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible,canvas:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button:disabled{cursor:not-allowed;opacity:.35}
+[hidden]{display:none!important}
+.num{font-family:var(--num);font-variant-numeric:tabular-nums}
+
+/* 顶栏 */
+.nav{position:sticky;top:0;z-index:20;background:rgba(245,245,247,.72);backdrop-filter:saturate(1.8) blur(20px);-webkit-backdrop-filter:saturate(1.8) blur(20px);border-bottom:1px solid rgba(0,0,0,.06)}
+.nav-in{max-width:1080px;margin:0 auto;padding:0 20px;height:52px;display:flex;align-items:center;gap:12px}
+.brand{font-weight:900;font-size:17px;letter-spacing:-.01em}
+.brand i{font-style:normal;color:var(--accent)}
+.nav-in .grow{flex:1}
+.pill{display:inline-flex;align-items:center;gap:6px;background:var(--surface);border-radius:999px;padding:6px 12px 6px 8px;font-weight:800;font-size:14px;box-shadow:0 0 0 1px var(--line)}
+.coin{width:16px;height:16px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3b0,#ffc83d 55%,#e89b12);box-shadow:inset 0 0 0 1.5px rgba(180,110,0,.35)}
+.icon-btn{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--surface);box-shadow:0 0 0 1px var(--line)}
+.icon-btn svg{width:18px;height:18px}
+
+/* 开场 */
+main{max-width:1080px;margin:0 auto;padding:0 20px 170px}
+.hero{padding:56px 0 28px;display:grid;gap:14px;justify-items:center;text-align:center}
+.eyebrow{margin:0;font-weight:700;font-size:14px;color:var(--accent)}
+.hero h1{margin:0;font-family:var(--display);font-weight:900;font-size:clamp(40px,7.4vw,76px);line-height:1.04;letter-spacing:-.035em;text-wrap:balance}
+.lede{margin:0;max-width:34em;color:var(--mute);font-size:17px;line-height:1.6}
+.resume{display:flex;align-items:center;gap:12px;background:var(--surface);border-radius:18px;padding:12px 12px 12px 18px;margin:0 auto 20px;max-width:560px;box-shadow:0 0 0 1px var(--line)}
+.resume p{margin:0;font-weight:500;flex:1}
+
+/* 材质筛选 */
+.seg-wrap{display:grid;justify-items:center;gap:10px;margin-bottom:26px}
+.seg{display:flex;gap:2px;padding:3px;background:#e8e8ed;border-radius:999px;overflow-x:auto;max-width:100%;scrollbar-width:none}
+.seg::-webkit-scrollbar{display:none}
+.seg button{flex:none;padding:8px 16px;border-radius:999px;font-size:14px;font-weight:500;color:var(--mute);transition:background .25s var(--ease),color .25s}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);font-weight:700;box-shadow:0 1px 4px rgba(0,0,0,.1)}
+.seg-note{margin:0;font-size:14px;color:var(--mute);min-height:1.4em}
+
+/* 货品卡 */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(232px,1fr));gap:18px}
+.card{background:var(--surface);border-radius:28px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 0 0 1px rgba(0,0,0,.04);transition:transform .35s var(--ease),box-shadow .35s var(--ease)}
+.card:hover{transform:translateY(-4px);box-shadow:0 0 0 1px rgba(0,0,0,.04),0 22px 40px -24px rgba(0,0,0,.25)}
+.card.on{box-shadow:0 0 0 2.5px var(--accent)}
+.pick{position:relative;display:block;width:100%;padding:0;background:radial-gradient(120% 90% at 50% 20%,#fff 0%,var(--tint) 75%)}
+.pick canvas{display:block;width:100%;aspect-ratio:1/.9}
+.badge{position:absolute;top:14px;right:14px;min-width:28px;height:28px;padding:0 8px;border-radius:999px;background:var(--accent);color:#fff;font:900 15px/28px var(--num);box-shadow:0 6px 14px -6px var(--accent)}
+.meta{padding:16px 20px 18px;display:grid;gap:8px;flex:1}
+.row1{display:flex;align-items:baseline;gap:8px}
+.row1 h3{margin:0;font-size:19px;font-weight:900;letter-spacing:-.01em;flex:1}
+.price{font:900 18px var(--num)}
+.price small{font:500 12px var(--body);color:var(--mute);margin-left:2px}
+.matline{margin:0;display:flex;align-items:center;gap:7px;font-size:13px;font-weight:700}
+.matline span{color:var(--mute);font-weight:500}
+.mdot{width:9px;height:9px;border-radius:50%;background:var(--mc)}
+.desc{margin:0;color:var(--mute);font-size:13.5px;line-height:1.55;flex:1}
+.row2{display:flex;align-items:center;gap:12px;margin-top:4px}
+.meters{display:grid;gap:4px;flex:1;font-size:12px;color:var(--mute)}
+.meter{display:flex;align-items:center;gap:6px}
+.meter i{width:13px;height:5px;border-radius:3px;background:#e6e6eb}
+.meter i.f{background:var(--ink)}
+.qty{display:flex;align-items:center;gap:2px;background:var(--bg);border-radius:999px;padding:3px}
+.qty button{width:32px;height:32px;border-radius:50%;font:800 18px/1 var(--num);display:grid;place-items:center}
+.qty .add{background:var(--ink);color:#fff}
+.qty b{min-width:20px;text-align:center;font:900 15px var(--num)}
+.card:not(.on) .qty .sub,.card:not(.on) .qty b{display:none}
+
+/* 篮子（购物） */
+.bag{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:30;width:min(760px,calc(100% - 24px));background:rgba(255,255,255,.78);backdrop-filter:saturate(1.8) blur(24px);-webkit-backdrop-filter:saturate(1.8) blur(24px);border-radius:26px;box-shadow:0 0 0 1px rgba(0,0,0,.06),0 24px 50px -20px rgba(0,0,0,.3);padding:12px 12px 12px 18px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.thumbs{display:flex;align-items:center}
+.thumbs canvas{width:38px;height:38px;margin-left:-10px;border-radius:50%;background:var(--bg);box-shadow:0 0 0 2px #fff}
+.thumbs canvas:first-child{margin-left:0}
+.sum{flex:1;min-width:150px;font-size:14px;color:var(--mute);line-height:1.4}
+.sum b{color:var(--ink);font:900 16px var(--num)}
+.sum .warn{display:block;color:#d70015;font-weight:500;font-size:13px}
+.acts{display:flex;gap:8px;align-items:center}
+.ghost{padding:10px 14px;border-radius:999px;font-size:14px;font-weight:700;background:rgba(0,0,0,.05)}
+.primary{padding:11px 22px;border-radius:999px;font-size:15px;font-weight:900;background:var(--ink);color:#fff;transition:transform .2s var(--ease)}
+.primary:not(:disabled):active{transform:scale(.96)}
+
+/* 捏捏台 */
+.stage{position:fixed;inset:0;z-index:50;overflow:hidden;background:radial-gradient(70% 55% at 50% 46%,#ffffff 0%,var(--tint,#f5f5f7) 62%,color-mix(in srgb,var(--tint,#f5f5f7) 70%,#c9c9d1) 100%);transition:background .6s}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#cv{touch-action:none;cursor:grab;outline:none}
+#cv:active{cursor:grabbing}
+.st-top{position:absolute;left:0;right:0;top:0;padding:16px 18px;display:flex;align-items:flex-start;gap:14px;pointer-events:none}
+.st-top>*{pointer-events:auto}
+.round{width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,.75);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 0 0 1px rgba(0,0,0,.06);display:grid;place-items:center}
+.round svg{width:20px;height:20px}
+.st-title{flex:1;text-align:center;pointer-events:none!important;padding-top:2px}
+.st-title h2{margin:0;font-weight:900;font-size:clamp(24px,4.4vw,36px);letter-spacing:-.03em}
+.st-title p{margin:4px 0 0;color:var(--mute);font-size:14px}
+.st-title .mtag{display:inline-flex;align-items:center;gap:6px;font-weight:700;color:var(--ink)}
+.ring{position:relative;width:58px;height:58px;display:grid;place-items:center;text-align:center;line-height:1}
+.ring svg{position:absolute;inset:0;transform:rotate(-90deg)}
+.ring b{font:900 15px var(--num)}
+.ring small{display:block;font-size:10px;color:var(--mute);margin-top:2px}
+.ring.pulse{animation:pulse .6s var(--ease)}
+@keyframes pulse{30%{transform:scale(1.25)}}
+.hint{position:absolute;left:0;right:0;top:calc(44% + min(33vw,24vh,230px) + 10px);margin:0;text-align:center;font-weight:900;font-size:18px;pointer-events:none;transition:opacity .5s}
+.hint small{display:block;margin-top:6px;font-weight:500;font-size:13px;color:var(--mute)}
+.gest{position:absolute;left:50%;bottom:90px;transform:translateX(-50%);display:flex;gap:4px;padding:5px;background:rgba(255,255,255,.78);backdrop-filter:saturate(1.8) blur(22px);-webkit-backdrop-filter:saturate(1.8) blur(22px);border-radius:22px;box-shadow:0 0 0 1px rgba(0,0,0,.06),0 14px 30px -18px rgba(0,0,0,.3)}
+.gest button{width:58px;height:54px;border-radius:17px;display:grid;place-items:center;align-content:center;gap:2px;font-size:12px;font-weight:700;color:var(--mute);transition:background .2s var(--ease),color .2s}
+.gest button svg{width:22px;height:22px}
+.gest button[aria-pressed="true"]{background:var(--ink);color:#fff}
+.gest kbd{display:none}
+.gtip{position:absolute;left:16px;right:16px;bottom:152px;margin:0;text-align:center;font-size:13px;font-weight:500;color:var(--mute);pointer-events:none}
+.nogl{position:absolute;left:20px;right:20px;top:40%;text-align:center;background:#fff;border-radius:18px;padding:18px}
+.dock{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);width:min(760px,calc(100% - 24px));display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.75);backdrop-filter:saturate(1.8) blur(22px);-webkit-backdrop-filter:saturate(1.8) blur(22px);border-radius:24px;padding:8px 8px 8px 10px;box-shadow:0 0 0 1px rgba(0,0,0,.06),0 18px 40px -22px rgba(0,0,0,.3)}
+.tray{flex:1;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px}
+.tray::-webkit-scrollbar{display:none}
+.tray .q{flex:none;width:46px;height:46px;border-radius:14px;background:var(--bg);position:relative;padding:0}
+.tray .q canvas{width:100%;height:100%;display:block}
+.tray .q.cur{box-shadow:0 0 0 2.5px var(--ink)}
+.tray .q.done::after{content:"";position:absolute;right:-2px;top:-2px;width:14px;height:14px;border-radius:50%;background:var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M3.5 7.2l2.3 2.3 4.7-4.9' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;box-shadow:0 0 0 2px #fff}
+.sheet{position:absolute;left:50%;bottom:96px;transform:translateX(-50%);width:min(420px,calc(100% - 24px));background:var(--surface);border-radius:26px;padding:20px 22px;box-shadow:0 30px 60px -24px rgba(0,0,0,.35),0 0 0 1px rgba(0,0,0,.05);display:grid;gap:12px;animation:up .5s var(--ease)}
+@keyframes up{from{opacity:0;transform:translate(-50%,24px) scale(.97)}}
+.sheet h3{margin:0;font-weight:900;font-size:24px;letter-spacing:-.02em}
+.stats{display:flex;gap:18px;color:var(--mute);font-size:13px}
+.stats b{display:block;color:var(--ink);font:900 22px var(--num)}
+.reward{display:flex;align-items:center;gap:10px}
+.reward .pill{font-size:15px}
+.reward .primary{margin-left:auto}
+.sheet .soft{margin:0;color:var(--mute);font-size:12.5px}
+.tags{margin:0;display:flex;flex-wrap:wrap;gap:5px}
+.tg{font-size:11.5px;font-weight:700;color:var(--mute);background:rgba(0,0,0,.045);border-radius:999px;padding:2px 8px}
+.tg.boom{color:#d63a5e;background:#ffe3ea}
+.bagbtn{display:flex;align-items:center;gap:5px;white-space:nowrap}
+.bi{font-size:16px;line-height:1}
+.bagpick{position:absolute;bottom:88px;left:max(12px,calc(50% - 380px));z-index:5;display:grid;gap:2px;padding:6px;width:min(290px,calc(100% - 24px));background:rgba(255,255,255,.92);backdrop-filter:saturate(1.8) blur(22px);-webkit-backdrop-filter:saturate(1.8) blur(22px);border-radius:20px;box-shadow:0 0 0 1px rgba(0,0,0,.06),0 24px 50px -20px rgba(0,0,0,.35);animation:up2 .25s var(--ease)}
+@keyframes up2{from{opacity:0;transform:translateY(10px)}}
+.bagpick button{display:flex;align-items:center;gap:10px;text-align:left;padding:9px 10px;border-radius:14px}
+.bagpick button .bi{font-size:22px;width:28px;text-align:center}
+.bagpick b{display:block;font-size:14px}
+.bagpick small{display:block;font-size:12px;color:var(--mute);margin-top:1px}
+.bagpick button[aria-checked="true"]{background:var(--ink);color:#fff}
+.bagpick button[aria-checked="true"] small{color:rgba(255,255,255,.7)}
+
+@media (max-width:560px){
+  .hero{padding-top:36px}
+  .lede{font-size:15px}
+  .grid{grid-template-columns:1fr 1fr;gap:12px}
+  .card{border-radius:22px}
+  .meta{padding:12px 14px 14px}
+  .row1 h3{font-size:16px}
+  .desc{display:none}
+  .row2{flex-wrap:wrap}
+  .bag{padding:10px 10px 10px 14px;gap:10px}
+  .acts{width:100%}
+  .acts .primary{margin-left:auto}
+  .hint{font-size:16px}
+  .gest button{width:52px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header class="nav">
+  <div class="nav-in">
+    <span class="brand">脆皮捏捏<i>.</i></span>
+    <span class="grow"></span>
+    <button id="soundBtn" class="icon-btn" type="button" aria-pressed="true" aria-label="关掉声音">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path id="sndWave" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>
+    </button>
+    <span class="pill num" aria-label="捏币余额"><i class="coin"></i><span id="coinChip">120</span></span>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <p class="eyebrow">33 颗 · 6 种芯 · 13 颗会爆浆 · 5 种手作袋</p>
+    <h1>按下去，<br>听它咔嚓。</h1>
+    <p class="lede">脆壳一捏咔嚓裂开，里面是软乎乎的芯，捏哪儿留哪儿不回弹。有的芯能拉丝，有的软到化开；爆浆款一直捏，会“噗”地爆出一大坨奶油、果酱或巧克力酱。还能套上透明袋、磨砂袋、泡泡袋捏，每种袋子声音都不一样。</p>
+  </section>
+
+  <div id="resume" class="resume" hidden><p id="resumeText"></p><button id="resumeBtn" class="primary" type="button">接着捏</button></div>
+
+  <div class="seg-wrap">
+    <div class="seg" id="seg" role="group" aria-label="按手感筛选"></div>
+    <p class="seg-note" id="segNote"></p>
+  </div>
+
+  <section class="grid" id="grid" aria-label="货架"></section>
+</main>
+
+<div class="bag" id="bag">
+  <div class="thumbs" id="thumbs"></div>
+  <div class="sum" id="sum"></div>
+  <div class="acts">
+    <button id="randBtn" class="ghost" type="button">随机配一篮</button>
+    <button id="clearBtn" class="ghost" type="button">清空</button>
+    <button id="goBtn" class="primary" type="button">开捏</button>
+  </div>
+</div>
+
+<section id="stage" class="stage" hidden aria-label="捏捏台">
+  <canvas id="cvGL"></canvas>
+  <canvas id="cv" tabindex="0" aria-label="捏捏台：按住往下压，按住拖动把面团推开，按空格键也能捏"></canvas>
+  <header class="st-top">
+    <button id="backBtn" class="round" type="button" aria-label="回店里">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <div class="st-title"><h2 id="nowName"></h2><p id="nowIdx"></p></div>
+    <div class="ring" role="img" id="ring" aria-label="酥度">
+      <svg viewBox="0 0 58 58"><circle cx="29" cy="29" r="25" fill="rgba(255,255,255,.7)" stroke="rgba(0,0,0,.08)" stroke-width="5"/><circle id="ringArc" cx="29" cy="29" r="25" fill="none" stroke="#1d1d1f" stroke-width="5" stroke-linecap="round" stroke-dasharray="157.1" stroke-dashoffset="157.1"/></svg>
+      <div><b id="shellPct" class="num">0</b><small>酥度</small></div>
+    </div>
+  </header>
+  <p class="hint" id="hint">按住，往下压<small>下面换手势：戳 · 按 · 捏 · 拉 · 揉</small></p>
+  <p class="gtip" id="gtip"></p>
+  <div class="gest" id="gest" role="group" aria-label="选手势"></div>
+  <p class="nogl" id="nogl" hidden>这台设备的浏览器不支持 WebGL，捏捏画不出来。换个新一点的浏览器试试。</p>
+  <footer class="dock">
+    <div class="tray" id="tray"></div>
+    <button id="bagBtn" class="ghost bagbtn" type="button" aria-haspopup="menu" aria-expanded="false"></button>
+    <button id="reformBtn" class="ghost" type="button">搓圆</button>
+    <button id="skipBtn" class="primary" type="button">下一颗</button>
+  </footer>
+  <div class="bagpick" id="bagPick" role="menu" aria-label="选袋子" hidden></div>
+  <div class="sheet" id="sheet" hidden></div>
+</section>
+
+<script src="items.js"></script>
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
