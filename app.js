@@ -36,6 +36,8 @@ const giftFree = () => S.giftDay !== today();
 const coarse = () => matchMedia('(pointer:coarse)').matches;
 const locked = d => !!d.lock && !S.unlocked.includes(d.id) && S.friends.length < d.lock.friends;
 let toastT = 0;
+// 用过了：捏过一下就算（只要按到过这一颗），完全捏碎也算
+function gone(q){ return !!(q && (q.used || q.done)); }
 function toast(msg){ const t = $('toast'); t.textContent = msg; t.hidden = false; t.classList.remove('show'); void t.offsetWidth; t.classList.add('show');
   clearTimeout(toastT); toastT = setTimeout(() => { t.classList.remove('show'); setTimeout(() => { t.hidden = true; }, 300); }, 2600); }
 
@@ -44,7 +46,7 @@ function clean(){
   if (typeof S.coins !== 'number' || !isFinite(S.coins)) S.coins = 120;
   const b = {}; for (const k in S.basket || {}) if (byId[k] && S.basket[k] > 0) b[byId[k].id] = Math.min(9, (b[byId[k].id] || 0) + (S.basket[k] | 0)); S.basket = b;
   S.queue = Array.isArray(S.queue) ? S.queue.filter(q => q && byId[q.id]) : []; S.qi = Math.max(0, Math.min(S.qi | 0, S.queue.length - 1));
-  if (S.queue.length && S.queue.every(q => q.done)){ S.queue = []; S.qi = 0; }
+  if (S.queue.length && S.queue.every(gone)){ S.queue = []; S.qi = 0; }
   if (!BAGS[S.bag]) S.bag = 'clear';
   if (!S.me || !/^[0-9a-z]{6}$/.test(S.me.id || '')) S.me = { id: rid(6), name: '捏友' + (1000 + ((Math.random() * 9000) | 0)) };
   S.me.name = clip(S.me.name) || '捏友';
@@ -58,7 +60,7 @@ function clean(){
   S.played = S.played | 0; S.best = S.best | 0; S.thanked = !!S.thanked; if (typeof S.giftDay !== 'string') S.giftDay = ''; }
 const cost = () => Object.entries(S.basket).reduce((s, [k, n]) => s + byId[k].price * n, 0);
 const count = () => Object.values(S.basket).reduce((s, n) => s + n, 0);
-const left = () => S.queue.filter(q => !q.done).length;
+const left = () => S.queue.filter(q => !gone(q)).length;
 const bars = n => [1, 2, 3, 4, 5].map(i => `<i class="${i <= n ? 'f' : ''}"></i>`).join('');
 const matTag = d => `<span class="mtag"><i class="mdot" style="--mc:${MC[d.mat]}"></i>${MAT[d.mat].label}</span>`;
 
@@ -233,12 +235,12 @@ function buyUnlock(id){ const d = byId[id]; if (!d || !locked(d) || S.coins < d.
 // ---- 货架 ----
 function buildShop(){
   const mats = [...new Set(ITEMS.map(d => d.mat))];
-  $('seg').innerHTML = [['all', '全部'], ['nu', '🆕 新款'], ['yam', '🍠 红薯'], ['fill', '💥 爆浆'], ['mix', '✨ 夹心料'], ['idea', '🧪 创意款'], ...mats.map(m => [m, MAT[m].label])].map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${k === filter}">${l}</button>`).join('');
+  $('seg').innerHTML = [['all', '全部'], ['nu', '新款'], ['yam', '红薯'], ['fill', '爆浆'], ['mix', '夹心料'], ['idea', '创意款'], ...mats.map(m => [m, MAT[m].label])].map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${k === filter}">${l}</button>`).join('');
   $('seg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; filter = b.dataset.k; applyFilter(); });
   const grid = $('grid');
   grid.innerHTML = ITEMS.map(d => { const mx = mixOf(d);
     return `<article class="card" data-id="${d.id}" data-mat="${d.mat}" data-fill="${d.fill ? 1 : ''}" data-mix="${mx.length ? 1 : ''}" data-yam="${d.yam ? 1 : ''}" data-idea="${d.idea ? 1 : ''}" data-nu="${d.nu ? 1 : ''}" style="--tint:${d.tint}">
-    <button class="pick" type="button" aria-label="把一颗${d.name}装进篮子"><canvas></canvas><span class="badge num" hidden></span>${d.lock ? '<span class="lockcap">🔒 隐藏款</span>' : d.nu ? '<span class="lockcap newcap">新款</span>' : ''}</button>
+    <button class="pick" type="button" aria-label="把一颗${d.name}装进篮子"><canvas></canvas><span class="badge num" hidden></span>${d.lock ? '<span class="lockcap">隐藏款</span>' : d.nu ? '<span class="lockcap newcap">新款</span>' : ''}</button>
     <div class="meta">
       <div class="row1"><h3>${d.name}</h3><span class="price num">${d.price}<small>币</small></span></div>
       <p class="matline"><i class="mdot" style="--mc:${MC[d.mat]}"></i>${MAT[d.mat].label}<span>${MAT[d.mat].feel}</span></p>
@@ -258,7 +260,7 @@ function buildShop(){
   const paint = () => grid.querySelectorAll('.card').forEach(c => { if (c.offsetParent) drawThumb(c.querySelector('canvas'), byId[c.dataset.id]); });
   let t = 0, lastW = 0; new ResizeObserver(() => { const w = grid.clientWidth; if (w === lastW) return; lastW = w; clearTimeout(t); t = setTimeout(paint, 80); }).observe(grid);
   const fills = ITEMS.filter(d => d.fill).length, mixes = ITEMS.filter(d => mixOf(d).length).length;
-  $('eyebrow').textContent = `新玩法：冰箱冻一下、倒放复原 · 新到会发光的蓝眼泪 · 爆浆恐龙蛋 · ${ITEMS.length} 颗 · ${fills} 颗会爆浆 · ${mixes} 颗有夹心料`;
+  $('eyebrow').innerHTML = `<b>全新</b>冻一下 · 倒放复原 · ${ITEMS.length} 款`;
   applyFilter(); }
 
 function applyFilter(){
@@ -311,7 +313,7 @@ function go(){ const total = cost(); if (!count() || total > S.coins) return; Sn
 function openStage(at){ $('stage').hidden = false; document.body.style.overflow = 'hidden'; inbox = null; renderInbox();
   if (!stage){ stage = new Stage({ gl: $('cvGL'), fx: $('cv') }, { onProgress, onDone, onTouch, onMilestone, onUi: sideUI, onRewound }); $('nogl').hidden = stage.ok; setGesture(gest, true); setBag(S.bag, true); }
   stage.resize(); coinsUI(); buildTray();
-  const i = typeof at === 'number' && S.queue[at] && !S.queue[at].done ? at : S.queue.findIndex(q => !q.done); S.qi = i < 0 ? 0 : i; loadCurrent(); stage.start(); $('cv').focus({ preventScroll: true }); }
+  const i = typeof at === 'number' && S.queue[at] && !gone(S.queue[at]) ? at : S.queue.findIndex(q => !gone(q)); S.qi = i < 0 ? 0 : i; loadCurrent(); stage.start(); $('cv').focus({ preventScroll: true }); }
 function closeStage(){ if (stage) stage.stop(); $('stage').hidden = true; document.body.style.overflow = '';
   if (!left()){ S.queue = []; S.qi = 0; } save(); renderShop(); }
 function loadCurrent(){ const q = S.queue[S.qi]; if (!q) return closeStage(); const d = byId[q.id];
@@ -328,9 +330,9 @@ function loadCurrent(){ const q = S.queue[S.qi]; if (!q) return closeStage(); co
 function buildTray(){ const t = $('tray'); t.innerHTML = '';
   S.queue.forEach((q, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'q'; b.setAttribute('aria-label', `换成第${i + 1}颗 ${byId[q.id].name}`);
     const cv = document.createElement('canvas'); b.appendChild(cv); t.appendChild(b); drawThumb(cv, byId[q.id]);
-    b.addEventListener('click', () => { if (i === S.qi) return; S.qi = i; save(); loadCurrent(); }); }); }
-function nextUndone(){ for (let s = 1; s < S.queue.length; s++){ const i = (S.qi + s) % S.queue.length; if (!S.queue[i].done) return i; } return -1; }
-function markTray(){ [...$('tray').children].forEach((b, i) => { b.classList.toggle('cur', i === S.qi); b.classList.toggle('done', !!S.queue[i]?.done); });
+    b.addEventListener('click', () => { if (i === S.qi) return; if (gone(S.queue[i])){ toast('这颗已经捏过了，换一颗没捏过的吧'); return; } S.qi = i; save(); loadCurrent(); }); }); }
+function nextUndone(){ for (let s = 1; s < S.queue.length; s++){ const i = (S.qi + s) % S.queue.length; if (!gone(S.queue[i])) return i; } return -1; }
+function markTray(){ [...$('tray').children].forEach((b, i) => { b.classList.toggle('cur', i === S.qi); b.classList.toggle('done', !!S.queue[i]?.done || (i !== S.qi && !!S.queue[i]?.used)); });
   const cur = $('tray').children[S.qi]; cur && cur.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
   const k = $('skipBtn'); if (!left()){ k.textContent = '回店里'; k.disabled = false; } else { k.textContent = '下一颗'; k.disabled = nextUndone() < 0; } }
 function setGesture(id, quiet){ if (!GEST[id]) return; gest = id; stage && stage.setGesture(id);
@@ -340,18 +342,19 @@ function buildGest(){ $('gest').innerHTML = Object.entries(GEST).map(([k, g], i)
   $('gest').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setGesture(b.dataset.g); }); }
 // 手作袋：套着袋子捏，声音和样子都不一样（有的款只装在袋子里卖，就固定用那个袋子）
 function bagUI(){ const d = stage && stage.def, forced = d && d.bag, id = forced ? d.bag : S.bag, B = BAGS[id];
-  $('bagBtn').innerHTML = `<span class="bi">${B.icon}</span>${B.label}${forced ? ' · 原装' : ''}`; $('bagBtn').disabled = !!forced;
+  $('bagBtn').innerHTML = `<i class="sw sw-${id}"></i>${B.label}${forced ? ' · 原装' : ''}`; $('bagBtn').disabled = !!forced;
   $('bagBtn').title = forced ? '这款只装在袋子里卖，袋子换不了' : ''; if (forced) $('bagPick').hidden = true;
   $('bagPick').querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', b.dataset.b === id)); }
 // 冻一下 / 倒放复原：倒放、慢动作回放的时候先藏起来；冻着的时候不用再冻；捏过才有得倒放
 function sideUI(){ if (!stage) return; const busy = !!(stage.rw || stage.replay); $('stage').classList.toggle('busy', busy);
   $('frzBtn').hidden = busy || stage.frozen(); $('rwBtn').hidden = busy || !stage.canRewind(); }
 function doRewind(){ if (!stage || !stage.rewind()) return; $('sheet').hidden = true; $('hint').style.opacity = 0; }
-function onRewound(){ const q = S.queue[S.qi]; $('hint').innerHTML = `又是完整的一颗了<small>${q && q.done ? '再捏一遍 · 这一颗重捏不返捏币' : '接着捏，捏酥了照样返捏币'}</small>`; $('hint').style.opacity = 1; }
+function onRewound(){ $('hint').innerHTML = `又是完整的一颗了<small>每颗只能倒放一次 · 这遍捏完不返捏币</small>`; $('hint').style.opacity = 1; }
 // 关灯：夜光款在黑暗里发光，越捏越亮
 function lightUI(){ const on = !!(stage && stage.dark); $('stage').classList.toggle('dark', on); const b = $('lightBtn');
-  b.setAttribute('aria-pressed', on); b.textContent = on ? '💡 开灯' : '🌙 关灯'; }
-function buildBags(){ $('bagPick').innerHTML = Object.entries(BAGS).map(([k, b]) => `<button type="button" role="menuitemradio" data-b="${k}" aria-checked="${k === S.bag}"><span class="bi">${b.icon}</span><span><b>${b.label}</b><small>${b.say}</small></span></button>`).join('');
+  b.setAttribute('aria-pressed', on); b.innerHTML = on ? SUN_I + '开灯' : MOON_I + '关灯'; }
+const MOON_I = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 13.6A8.6 8.6 0 1 1 10.4 3.5a6.9 6.9 0 0 0 10.1 10.1z" fill="currentColor"/></svg>', SUN_I = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="4.3" fill="currentColor" stroke="none"/><path d="M12 2.2v2.4M12 19.4v2.4M2.2 12h2.4M19.4 12h2.4M5.07 5.07l1.7 1.7M17.23 17.23l1.7 1.7M5.07 18.93l1.7-1.7M17.23 6.77l1.7-1.7"/></svg>', RW_I = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12l9-5.8v11.6zM3 12l9-5.8v11.6z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>';
+function buildBags(){ $('bagPick').innerHTML = Object.entries(BAGS).map(([k, b]) => `<button type="button" role="menuitemradio" data-b="${k}" aria-checked="${k === S.bag}"><i class="sw sw-${k}"></i><span><b>${b.label}</b><small>${b.say}</small></span></button>`).join('');
   $('bagPick').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; setBag(b.dataset.b); $('bagPick').hidden = true; $('bagBtn').setAttribute('aria-expanded', false); });
   $('bagBtn').addEventListener('click', () => { const h = !$('bagPick').hidden; $('bagPick').hidden = h; $('bagBtn').setAttribute('aria-expanded', !h); }); }
 function setBag(id, quiet){ if (!BAGS[id]) return; S.bag = id; save(); stage && stage.setBag(id); bagUI();
@@ -359,11 +362,11 @@ function setBag(id, quiet){ if (!BAGS[id]) return; S.bag = id; save(); stage && 
 function next(){ if (!left()){ closeStage(); return; } const i = nextUndone(); if (i < 0) return; S.qi = i; save(); loadCurrent(); }
 
 function onMilestone(i){ const r = $('ring'); r.classList.remove('pulse'); void r.offsetWidth; r.classList.add('pulse'); }
-function onTouch(){ $('hint').style.opacity = 0; $('sheet').hidden = true; }
+function onTouch(){ $('hint').style.opacity = 0; $('sheet').hidden = true; const q = S.queue[S.qi]; if (q && !q.used){ q.used = true; save(); } }
 function onProgress(pct){ const v = Math.min(1, (1 - pct / 100) / 0.9);
   $('shellPct').textContent = Math.round(v * 100); $('ringArc').setAttribute('stroke-dashoffset', (157.1 * (1 - v)).toFixed(1));
   $('ringArc').setAttribute('stroke', v >= 1 ? '#ff4f7b' : '#1d1d1f'); }
-function onDone(st){ const q = S.queue[S.qi], d = byId[q.id], ch = q.ch, win = !!ch && st.combo > ch.c, again = q.done;
+function onDone(st){ const q = S.queue[S.qi], d = byId[q.id], ch = q.ch, win = !!ch && st.combo > ch.c, again = q.done || !!(stage && stage.rwUsed);
   // 挑战局是免费的：赢了给 30，输了也给 10；别的照旧返六成；倒放复原后再捏一遍的不返
   const reward = again ? 0 : ch ? (win ? 30 : 10) : Math.round(d.price * 0.6);
   S.coins += reward; q.done = true; if (!again) S.played++; S.best = Math.max(S.best, st.combo | 0); if (!again){ run.n++; run.coins += reward; } lastRun = { d, st }; save(); coinsUI(); markTray();
@@ -377,7 +380,7 @@ function renderSheet(q, d, st, reward){ const ch = q.ch, win = !!ch && st.combo 
     <div class="reward">${reward ? `<span class="pill num"><i class="coin"></i>+${reward}</span>` : '<span class="soft">重捏的不返捏币</span>'}${last && run.n > 1 ? `<span class="soft">这篮 ${run.n} 颗，共返 ${run.coins}</span>` : ''}
       <button class="primary" type="button" data-sh="next">${last ? '回店里' : '下一颗'}</button></div>
     ${thank ? `<button class="primary pink wide" type="button" data-sh="thank">给 ${esc(S.from.name)} 回礼 · Ta 能领 40 捏币</button>` : ''}
-    <button class="ghost wide rwbtn" type="button" data-sh="rw">⏪ 倒放复原 · 看它变回完整一颗，再捏一遍</button>
+    ${stage && stage.canRewind() ? '<button class="ghost wide rwbtn" type="button" data-sh="rw">' + RW_I + '倒放复原 · 变回完整一颗（每颗一次）</button>' : ''}
     <div class="share"><button type="button" class="ghost" data-sh="post">晒战绩${shareLeft() ? '<em>+10</em>' : ''}</button><button type="button" class="ghost" data-sh="dare">${ch ? '回敬挑战' : '发起挑战'}</button><button type="button" class="ghost" data-sh="gift">送好友一颗${giftFree() ? '<em>免费</em>' : ''}</button></div>
     ${st.fill && !st.popped ? '<p class="soft">还没爆浆！接着捏，憋足了劲就会爆。</p>' : ''}`;
   sh.onclick = e => { const b = e.target.closest('[data-sh]'); if (!b) return; const k = b.dataset.sh; Snd.init();
