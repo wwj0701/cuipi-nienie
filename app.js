@@ -258,13 +258,13 @@ function buildShop(){
   const paint = () => grid.querySelectorAll('.card').forEach(c => { if (c.offsetParent) drawThumb(c.querySelector('canvas'), byId[c.dataset.id]); });
   let t = 0, lastW = 0; new ResizeObserver(() => { const w = grid.clientWidth; if (w === lastW) return; lastW = w; clearTimeout(t); t = setTimeout(paint, 80); }).observe(grid);
   const fills = ITEMS.filter(d => d.fill).length, mixes = ITEMS.filter(d => mixOf(d).length).length;
-  $('eyebrow').textContent = `新到流沙奶黄包 · 糖雪球 · 平安果 · 鸡蛋仔 · ${ITEMS.length} 颗 · ${fills} 颗会爆浆 · ${mixes} 颗有夹心料`;
+  $('eyebrow').textContent = `新到会发光的蓝眼泪 · 液态玻璃 · 琥珀吐司 · 黄油小面包 · ${ITEMS.length} 颗 · ${fills} 颗会爆浆 · ${mixes} 颗有夹心料`;
   applyFilter(); }
 
 function applyFilter(){
   $('seg').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === filter));
   $('segNote').textContent = filter === 'all' ? '全都捏哪儿留哪儿、不回弹。芯按店里的叫法分七种：泥感绵密、胶感拉丝、超软蓬松、水感化开、丝滑细腻、麦芽糖黏糊、流心软糯。'
-    : filter === 'nu' ? '这一批新到的：流沙奶黄包、糖雪球山楂、平安果奶油苹果、爆浆大蓝莓、青提芝士、番茄炒蛋、港式鸡蛋仔、抹茶玛德琳、冰糖雪梨、红丝绒球、冻干酸奶块，还有一块能捏成渣的花泥。馅量翻了一倍多，一捏到底整颗爆开，浆甩得满桌都是。'
+    : filter === 'nu' ? '这一批新到的：抖音上正火的蓝眼泪夜光捏捏（只装在袋子里卖，点“关灯”它会发光，越捏越亮）、透明得像玻璃的液态玻璃蛋黄、琥珀色焦糖壳的脆皮吐司、海盐黄油小面包。还有：每颗爆浆的瞬间会自动放一段慢动作回放。'
     : filter === 'yam' ? '网上最火的那种：紫红的薯皮一捏裂成一大块一大块，橙红的流心从裂缝里鼓出来，一直捏会整根爆浆。'
     : filter === 'idea' ? '不是吃的，但摸起来、听起来都像真东西：一敲就开的晶洞石头、冻着气泡的老冰、透着岩浆的火山石、晒裂的泥块、刷了三十层蜡的黄油脆皮。'
     : filter === 'fill' ? '一直捏，越捏越鼓，壳一破里面的馅“噗”地爆出一大坨。套个袋子捏，馅会糊满袋子。'
@@ -315,11 +315,12 @@ function openStage(at){ $('stage').hidden = false; document.body.style.overflow 
 function closeStage(){ if (stage) stage.stop(); $('stage').hidden = true; document.body.style.overflow = '';
   if (!left()){ S.queue = []; S.qi = 0; } save(); renderShop(); }
 function loadCurrent(){ const q = S.queue[S.qi]; if (!q) return closeStage(); const d = byId[q.id];
-  stage.load(d); $('stage').style.setProperty('--tint', d.tint);
+  stage.load(d); $('stage').style.setProperty('--tint', d.tint); $('lightBtn').hidden = !d.glow; lightUI(); bagUI();
   $('nowName').textContent = d.name;
   $('nowIdx').innerHTML = `${matTag(d)} · ${coreOf(d).label}${d.fill ? ' · 会爆浆' : ''}${q.gift ? ` · ${esc(q.gift)} 送的` : ''}${q.ch ? ' · 挑战' : ''} · 第 ${S.qi + 1}/${S.queue.length} 颗`;
   const mx = mixOf(d);
   $('hint').innerHTML = q.ch ? `连击超过 ×${q.ch.c} 就赢 ${esc(q.ch.n)}<small>手别停，一下接一下戳，连击才会涨</small>`
+    : d.glow ? `点右上角“关灯”，它会发光<small>越捏越亮 · 一直捏到爆浆，涌出来的浆也会发光</small>`
     : d.fill ? `一直捏，捏到爆浆<small>里面是${fillOf(d).label} · 点下面的袋子按钮能换袋子</small>`
     : mx.length ? `捏开壳，${mx.map(m => m.label).join('、')}就露出来了<small>换成“揉”使劲揉，珍珠会被挤出来蹦到桌上</small>`
     : `按住，往下压<small>掉到桌上的碎片也能戳碎 · 下面换手势</small>`;
@@ -337,12 +338,18 @@ function setGesture(id, quiet){ if (!GEST[id]) return; gest = id; stage && stage
   if (!quiet){ Snd.init(); Snd.click(); } }
 function buildGest(){ $('gest').innerHTML = Object.entries(GEST).map(([k, g], i) => `<button type="button" data-g="${k}" aria-pressed="${k === gest}" aria-label="${g.label}（按 ${i + 1}）"><svg viewBox="0 0 24 24" aria-hidden="true">${GI[k]}</svg>${g.label}</button>`).join('');
   $('gest').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setGesture(b.dataset.g); }); }
-// 手作袋：套着袋子捏，声音和样子都不一样
+// 手作袋：套着袋子捏，声音和样子都不一样（有的款只装在袋子里卖，就固定用那个袋子）
+function bagUI(){ const d = stage && stage.def, forced = d && d.bag, id = forced ? d.bag : S.bag, B = BAGS[id];
+  $('bagBtn').innerHTML = `<span class="bi">${B.icon}</span>${B.label}${forced ? ' · 原装' : ''}`; $('bagBtn').disabled = !!forced;
+  $('bagBtn').title = forced ? '这款只装在袋子里卖，袋子换不了' : ''; if (forced) $('bagPick').hidden = true;
+  $('bagPick').querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', b.dataset.b === id)); }
+// 关灯：夜光款在黑暗里发光，越捏越亮
+function lightUI(){ const on = !!(stage && stage.dark); $('stage').classList.toggle('dark', on); const b = $('lightBtn');
+  b.setAttribute('aria-pressed', on); b.textContent = on ? '💡 开灯' : '🌙 关灯'; }
 function buildBags(){ $('bagPick').innerHTML = Object.entries(BAGS).map(([k, b]) => `<button type="button" role="menuitemradio" data-b="${k}" aria-checked="${k === S.bag}"><span class="bi">${b.icon}</span><span><b>${b.label}</b><small>${b.say}</small></span></button>`).join('');
   $('bagPick').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; setBag(b.dataset.b); $('bagPick').hidden = true; $('bagBtn').setAttribute('aria-expanded', false); });
   $('bagBtn').addEventListener('click', () => { const h = !$('bagPick').hidden; $('bagPick').hidden = h; $('bagBtn').setAttribute('aria-expanded', !h); }); }
-function setBag(id, quiet){ if (!BAGS[id]) return; S.bag = id; save(); stage && stage.setBag(id);
-  $('bagBtn').innerHTML = `<span class="bi">${BAGS[id].icon}</span>${BAGS[id].label}`; $('bagPick').querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', b.dataset.b === id));
+function setBag(id, quiet){ if (!BAGS[id]) return; S.bag = id; save(); stage && stage.setBag(id); bagUI();
   if (!quiet){ Snd.init(); Snd.bag(id, 10); } }
 function next(){ if (!left()){ closeStage(); return; } const i = nextUndone(); if (i < 0) return; S.qi = i; save(); loadCurrent(); }
 
@@ -392,6 +399,7 @@ function start(saved){
   $('coinBtn').addEventListener('click', () => { Snd.init(); Snd.click(); openEarn(); });
   $('backBtn').addEventListener('click', closeStage);
   $('reformBtn').addEventListener('click', () => stage && stage.reform());
+  $('lightBtn').addEventListener('click', () => { if (!stage) return; stage.setDark(!stage.dark); lightUI(); });
   $('skipBtn').addEventListener('click', next);
   // 弹层
   document.querySelectorAll('.modal').forEach(m => m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-close]')) closeModal(m.id); }));
