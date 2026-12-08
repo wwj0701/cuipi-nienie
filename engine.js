@@ -84,9 +84,19 @@ const FILL = {
   mango:   { label: '芒果泥', col: '255,178,28', yld: 0.26, flow: 1.05, gloss: 0.7, shin: 40, sss: 0.6 },
   persimmon:{ label: '柿子流心', col: '255,124,24', yld: 0.2, flow: 1.15, gloss: 0.85, shin: 52, sss: 0.75 },
   cheese:  { label: '热芝士', col: '255,204,64', yld: 0.32, flow: 1.0, gloss: 0.7, shin: 40, sss: 0.45 },
-  soup:    { label: '汤汁', col: '250,212,130', yld: 0.06, flow: 1.6, gloss: 0.95, shin: 72, sss: 0.7 },
+  soup:    { label: '蟹黄汤汁', col: '255,132,24', yld: 0.06, flow: 1.6, gloss: 0.95, shin: 72, sss: 0.7 },
   mash:    { label: '土豆泥', col: '255,232,160', yld: 0.55, flow: 0.8, gloss: 0.22, shin: 14, sss: 0.3 },
   avocado: { label: '牛油果泥', col: '196,212,96', yld: 0.48, flow: 0.85, gloss: 0.35, shin: 20, sss: 0.35 },
+  matcha:  { label: '抹茶流心', col: '126,152,64', yld: 0.34, flow: 1.0, gloss: 0.55, shin: 30, sss: 0.35 },
+  berry:   { label: '蓝莓酱', col: '78,36,112', yld: 0.18, flow: 1.25, gloss: 0.88, shin: 60, sss: 0.6, bits: ['36,14,64', '128,84,176'] },
+  ketchup: { label: '番茄酱', col: '206,34,24', yld: 0.3, flow: 1.05, gloss: 0.82, shin: 52, sss: 0.45 },
+  durian:  { label: '榴莲肉', col: '250,214,96', yld: 0.5, flow: 0.85, gloss: 0.38, shin: 22, sss: 0.35 },
+  mangosteen:{ label: '山竹果肉', col: '250,250,244', yld: 0.3, flow: 1.05, gloss: 0.7, shin: 40, sss: 0.55 },
+  yogurt:  { label: '酸奶', col: '252,252,248', yld: 0.24, flow: 1.15, gloss: 0.62, shin: 36, sss: 0.35 },
+  rose:    { label: '玫瑰酱', col: '216,36,98', yld: 0.16, flow: 1.3, gloss: 0.9, shin: 60, sss: 0.65, bits: ['132,8,52', '255,120,160'] },
+  blackrice:{ label: '紫米露', col: '96,40,86', yld: 0.4, flow: 0.95, gloss: 0.62, shin: 34, sss: 0.3, bits: ['46,14,40', '150,86,136', '250,246,240'] },
+  heitang: { label: '黑糖浆', col: '104,48,18', yld: 0.1, flow: 1.45, gloss: 0.95, shin: 72, sss: 0.7 },
+  pepper:  { label: '黑椒汁', col: '86,50,28', yld: 0.26, flow: 1.1, gloss: 0.78, shin: 46, sss: 0.3, bits: ['24,18,14', '40,30,22'] },
   twinkle: { label: '闪粉奶油', col: '255,238,250', yld: 0.55, flow: 0.85, gloss: 0.35, shin: 20, sss: 0.3, glitter: 1 }
 };
 
@@ -195,12 +205,13 @@ function makeSprite(def, poly, cx, cy){ let x0 = 9, y0 = 9, x1 = -9, y1 = -9;
   q.beginPath(); poly.forEach((p, i) => { const X = pad + tx + (p[0] - cx) * PX, Y = pad + ty + (p[1] - cy) * PX; i ? q.lineTo(X, Y) : q.moveTo(X, Y); }); q.closePath(); q.clip();
   q.drawImage(bodyCanvas(def), -(TS / 2 + x0 * PX) + pad, -(TS / 2 + y0 * PX) + pad);
   const B0 = bodyData(def), o0 = (Math.max(0, Math.min(TS - 1, Math.round(TS / 2 + cy * PX))) * TS + Math.max(0, Math.min(TS - 1, Math.round(TS / 2 + cx * PX)))) * 4;
-  const sc = B0[o0 + 3] > 100 ? [B0[o0], B0[o0 + 1], B0[o0 + 2]] : [245, 240, 235], lip = sc.map(v => Math.round(v + (255 - v) * 0.35)).join(','), dark = sc.map(v => Math.round(v * 0.55)).join(',');
-  c.save(); c.shadowColor = 'rgba(60,36,28,.34)'; c.shadowBlur = 3.5; c.shadowOffsetX = 1.2; c.shadowOffsetY = 2.2; path(0, 0); c.fillStyle = `rgb(${dark})`; c.fill(); c.restore();
+  const sc = B0[o0 + 3] > 100 ? [B0[o0], B0[o0 + 1], B0[o0 + 2]] : [245, 240, 235], lip = sc.map(v => Math.round(v + (255 - v) * 0.3)).join(','), dark = sc.map(v => Math.round(v * 0.5)).join(','), dc = (def.dough || '245,238,228').split(',').map(Number), side = dc.map((v, i) => Math.round((v * 0.6 + sc[i] * 0.4) * 0.78)).join(',');
+  c.save(); c.shadowColor = 'rgba(50,30,24,.42)'; c.shadowBlur = 4; c.shadowOffsetX = 1.4; c.shadowOffsetY = 3; path(0.9, 2.4); c.fillStyle = `rgb(${dark})`; c.fill(); c.restore();
+  c.save(); path(0.45, 1.2); c.fillStyle = `rgb(${side})`; c.fill(); c.restore();
   c.save(); path(0, 0); c.clip(); c.drawImage(bodyCanvas(def), -(TS / 2 + x0 * PX) + pad, -(TS / 2 + y0 * PX) + pad);
   const ang = Math.random() * TAU, gx = Math.cos(ang) * w * 0.5, gy = Math.sin(ang) * h * 0.5, gr = c.createLinearGradient(w / 2 - gx, h / 2 - gy, w / 2 + gx, h / 2 + gy);
   gr.addColorStop(0, 'rgba(255,255,255,.16)'); gr.addColorStop(0.5, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(40,20,10,.14)'); c.fillStyle = gr; c.fillRect(0, 0, w, h);
-  c.lineWidth = 2.6; c.strokeStyle = `rgba(${lip},.75)`; path(0, 0); c.stroke(); c.lineWidth = 1; c.strokeStyle = `rgba(${dark},.35)`; path(0.6, 0.9); c.stroke(); c.restore();
+  c.lineWidth = 1.5; c.strokeStyle = `rgba(${lip},.5)`; path(0, 0); c.stroke(); c.lineWidth = 1; c.strokeStyle = `rgba(${dark},.35)`; path(0.6, 0.9); c.stroke(); c.restore();
   // 甜甜圈：碎皮落在洞上的那部分（连阴影和白边）挖掉，不然洞里会出现灰色的碎片
   if (def.hole){ const [hx, hy, hr] = def.hole, X = pad + tx + (hx - cx) * PX, Y = pad + ty + (hy - cy) * PX;
     for (const g of [c, q]){ g.save(); g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; g.beginPath(); g.arc(X, Y, hr * PX, 0, TAU); g.fill(); g.restore(); } }
@@ -587,7 +598,7 @@ const FS = '#ifdef GL_FRAGMENT_PRECISION_HIGH\n#define HP highp\n#else\n#define 
   // 缝越窄越黑（光照不进去），拉开了中间才看得清面团；壳的断口往缝里倒一个小斜面
   'float op=smoothstep(0.22,0.6,w);float deep=gap*(1.0-smoothstep(0.0,0.3,m.r-t0))*op;vec2 gm=vec2(texture2D(uD,vT+vec2(0.0016,0.0)).r,texture2D(uD,vT+vec2(0.0,0.0016)).r)-m.r;' +
   // 蜡壳裂开的地方会发白（应力发白）：刚裂的细缝是一道亮白线；被拉开了才看得到缝里的阴影
-  'vec3 dough=uDo;vec3 shell=bc*(1.0-0.1*rim*(1.0-m.g));shell=mix(shell,mix(vec3(1.0),dough,0.3),lip*0.6*(1.0-m.g));' +
+  'vec3 dough=uDo;vec3 shell=bc*(1.0-0.1*rim*(1.0-m.g));shell=mix(shell,mix(vec3(1.0),dough,0.45),lip*0.3*(1.0-m.g));' +
   // 芯里拌的料（珍珠、闪粉、珍珠岩……）：只在露出面团的地方看得见
   // 芯里拌的料（珍珠、闪粉、珍珠岩……）：只在露出面团的地方看得见
   'vec3 base=mix(shell,dough,bare);vec4 ic=texture2D(uI,vT)*uMx.w;base=base*(1.0-ic.a*bare)+ic.rgb*bare;base=base*(1.0-cr.a)+cr.rgb;float soft=max(bare,cr.a);' +
@@ -595,7 +606,7 @@ const FS = '#ifdef GL_FRAGMENT_PRECISION_HIGH\n#define HP highp\n#else\n#define 
   // 表面细纹：蜡壳是细细的橘皮纹，面团按芯的颗粒感起绒；馅是光滑的
   'vec4 n1=texture2D(uN,vT*5.0);vec4 n2=texture2D(uN,vT*16.0+vec2(0.37,0.71));vec4 n3=texture2D(uN,vT*44.0+vec2(0.61,0.13));vec2 rel=(n1.rg-0.5)*0.7+(n2.rg-0.5)+(n3.rg-0.5)*0.55*(1.0-soft);' +
   'base*=1.0+(n1.b-0.5)*0.12*(1.0-soft);' +
-  'float bs=uW.y*(1.0-soft)+(0.18+uK.w*1.8)*soft;vec3 n=normalize(normalize(vN)+vec3(rel*bs*(1.0-fa*0.9)*0.5+gm*7.0*(1.0-gap)*(1.0-m.g)*(1.0-fa),0.0));' +
+  'float bs=uW.y*(1.0-soft)+(0.18+uK.w*1.8)*soft;vec3 n=normalize(normalize(vN)+vec3(rel*bs*(1.0-fa*0.92)*0.5+gm*7.0*(1.0-gap)*(1.0-m.g)*(1.0-fa),0.0));' +
   'vec3 L=normalize(vec3(-0.42,-0.62,0.66));float nl=dot(n,L);vec3 h=normalize(L+vec3(0.0,0.0,1.0));float nh=max(dot(n,h),0.0);float gz=1.0-clamp(n.z,0.0,1.0);' +
   // 棚拍的光：左上一块大柔光箱（反光是一大片柔的亮面，不是一个小白点），右下一点补光，边缘有一圈菲涅尔反光
   'vec3 rv=vec3(2.0*n.z*n.x,2.0*n.z*n.y,2.0*n.z*n.z-1.0);float rs=dot(rv,normalize(vec3(-0.46,-0.58,0.67)));' +
@@ -612,9 +623,9 @@ const FS = '#ifdef GL_FRAGMENT_PRECISION_HIGH\n#define HP highp\n#else\n#define 
   'if(uMx.x>0.0){HP vec2 gc=floor(vT*260.0);float gh=hs(gc);float tw=fract(gh*7.31+n.x*2.1+n.y*2.9+uMx.z*(0.25+0.5*gh));' +
   'col+=smoothstep(0.88,1.0,tw)*step(0.4,gh)*uMx.x*smoothstep(0.05,0.4,ic.a)*bare*mix(vec3(1.0),ic.rgb/max(ic.a,0.01),0.35)*1.7;}' +
   // 馅：奶油是缎面的柔光，果酱/流心是湿亮的，反光跟着表面的起伏走
-  'vec3 fc=uFc;if(uFk.z>0.5){vec4 bt=texture2D(uX,vT*4.0);fc=mix(fc,bt.rgb,bt.a);}' +
+  'vec3 fc=uFc;float th=smoothstep(0.015,0.17,vF);fc=mix(fc*1.03,fc*fc*1.12,th*(0.2+0.5*uFk.w));fc*=mix(1.0,0.9,smoothstep(0.78,0.98,dot(fc,vec3(0.333))));if(uFk.z>0.5){vec4 bt=texture2D(uX,vT*4.0);fc=mix(fc,bt.rgb,bt.a);}' +
   'float fw=clamp((nl+0.5)/1.5,0.0,1.0);vec3 litF=fc*(0.72+0.34*fw)*mix(vec3(1.0),vec3(0.93,0.86,0.84),(1.0-fw)*0.6)+fc*uFk.w*0.14*(1.0-fw);' +
-  'litF+=(hot*0.9+box*0.32+fr*0.12)*uFk.x+pow(nh,uFk.y)*uFk.x*0.3+box*0.03;' +
+  'litF*=1.0-0.16*(1.0-smoothstep(0.01,0.05,vF))*(1.0-0.6*uFk.w);litF+=(hot*0.9+box*0.32+fr*0.12)*uFk.x+pow(nh,uFk.y)*uFk.x*0.3+pow(nh,uFk.y*4.0)*uFk.x*uFk.x*0.35+box*0.03;' +
   'if(uMx.y>0.0){HP vec2 fc2=floor(vT*300.0+7.0);float fh=hs(fc2);float ft=fract(fh*5.7+n.x*1.7+n.y*2.3+uMx.z*(0.3+0.6*fh));litF+=smoothstep(0.86,1.0,ft)*step(0.45,fh)*uMx.y*vec3(1.0,0.95,1.0)*1.5;}' +
   'col=mix(col,litF,fa*mix(1.0,0.45+0.55*smoothstep(0.0,0.07,vF),uFk.w));gl_FragColor=vec4(col*al,al);}';
 
@@ -694,8 +705,8 @@ class GLView {
     const m = d.m, dc = rgb(d.def.dough), K = d.core, fc = rgb(fl ? fl.col : '255,255,255'); gl.uniform2f(this.u.R, this.w, this.h); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.bI);
     gl.uniform4f(this.u.K, K.gloss, K.sheen, K.sss, K.grain); gl.uniform3f(this.u.Fc, fc[0], fc[1], fc[2]); gl.uniform4f(this.u.Fk, fl ? fl.gloss : 0, fl ? fl.shin : 10, fl && fl.bits ? 1 : 0, fl ? fl.sss : 0);
     gl.uniform1f(this.u.M, 1);
-    gl.uniform2f(this.u.O, R * 0.07, R * 0.17); gl.uniform1f(this.u.Bias, 5.5); gl.uniform1f(this.u.Sh, 0.15); gl.drawElements(gl.TRIANGLES, this.nI, gl.UNSIGNED_SHORT, 0);
-    gl.uniform2f(this.u.O, R * 0.015, R * 0.05); gl.uniform1f(this.u.Bias, 3); gl.uniform1f(this.u.Sh, 0.2); gl.drawElements(gl.TRIANGLES, this.nI, gl.UNSIGNED_SHORT, 0);
+    gl.uniform2f(this.u.O, R * 0.07, R * 0.17); gl.uniform1f(this.u.Bias, 5.5); gl.uniform1f(this.u.Sh, 0.19); gl.drawElements(gl.TRIANGLES, this.nI, gl.UNSIGNED_SHORT, 0);
+    gl.uniform2f(this.u.O, R * 0.012, R * 0.035); gl.uniform1f(this.u.Bias, 2.4); gl.uniform1f(this.u.Sh, 0.3); gl.drawElements(gl.TRIANGLES, this.nI, gl.UNSIGNED_SHORT, 0);
     gl.uniform1f(this.u.M, 0); gl.uniform2f(this.u.O, 0, 0); gl.uniform1f(this.u.G, m.gloss); gl.uniform1f(this.u.S, m.shin);
     gl.uniform4f(this.u.W, d.def.sheen ?? 0.14 + 0.36 * m.gloss, d.def.bump ?? 0.3, 0, 0); gl.uniform3f(this.u.Do, dc[0], dc[1], dc[2]);
     gl.drawElements(gl.TRIANGLES, this.nI, gl.UNSIGNED_SHORT, 0); }

@@ -23,7 +23,7 @@ const GI = {
 let gest = 'poke';
 const KEY = 'cpnn-v2';
 let S = { coins: 120, basket: {}, queue: [], qi: 0, bag: 'clear',
-  me: null, from: null, thanked: false, friends: [], used: [], share: { day: '', n: 0 }, giftDay: '', unlocked: [], played: 0, best: 0 };
+  me: null, from: null, thanked: false, friends: [], used: [], share: { day: '', n: 0 }, giftDay: '', unlocked: [], played: 0, best: 0, ad: { day: '', n: 0 }, adLock: {} };
 let stage = null, run = { n: 0, coins: 0 }, gift = '', filter = 'all', inbox = null, lastRun = null, pv = null;
 
 // ---- 小工具 ----
@@ -53,6 +53,8 @@ function clean(){
   S.used = Array.isArray(S.used) ? S.used.filter(u => typeof u === 'string').slice(-200) : [];
   if (!S.share || typeof S.share !== 'object') S.share = { day: '', n: 0 };
   S.unlocked = Array.isArray(S.unlocked) ? S.unlocked.filter(id => byId[id]).map(id => byId[id].id) : [];
+  if (!S.ad || typeof S.ad !== 'object' || typeof S.ad.day !== 'string') S.ad = { day: '', n: 0 }; S.ad.n = S.ad.n | 0;
+  const al = {}; if (S.adLock && typeof S.adLock === 'object') for (const k in S.adLock) if (byId[k] && byId[k].lock) al[byId[k].id] = S.adLock[k] | 0; S.adLock = al;
   S.played = S.played | 0; S.best = S.best | 0; S.thanked = !!S.thanked; if (typeof S.giftDay !== 'string') S.giftDay = ''; }
 const cost = () => Object.entries(S.basket).reduce((s, [k, n]) => s + byId[k].price * n, 0);
 const count = () => Object.values(S.basket).reduce((s, n) => s + n, 0);
@@ -66,7 +68,8 @@ function coinsUI(){ $('coinChip').textContent = S.coins; }
 const SALT = 'cpnn·捏一下';
 const sig = (...a) => hash(SALT + a.join('.')).toString(36).slice(-5);
 const PUBLIC = 'https://wwj0701.github.io/cuipi-nienie/';
-const OWN_SITE = /github\.io$|^localhost$|^127\.0\.0\.1$/.test(location.hostname);
+// 放在自己的网址上（github.io、国内托管、自己买的域名）链接就指向当前网址；嵌在 Claude 预览窗口里（iframe）或本地文件打开时指向公开网址
+const OWN_SITE = /^https?:$/.test(location.protocol) && (/github\.io$|^localhost$|^127\.0\.0\.1$/.test(location.hostname) || window.top === window.self);
 const BASE = OWN_SITE ? location.origin + location.pathname : PUBLIC;
 const link = (k, parts) => `${BASE}?${k}=${parts.join('.')}&n=${encodeURIComponent(S.me.name)}`;
 const L = {
@@ -200,12 +203,30 @@ function renderEarn(){
   $('meName').value = S.me.name; $('earnCoins').textContent = S.coins;
   $('friendNote').innerHTML = S.friends.length ? `已经有 <b>${S.friends.length}</b> 位好友来捏过：${S.friends.slice(-8).map(f => `<span class="chip">${esc(f.name)}</span>`).join('')}`
     : '还没有好友来捏过。发个链接或者海报到群里试试。';
-  const lk = $('lockList'); lk.innerHTML = ITEMS.filter(d => d.lock).map(d => { const l = locked(d), have = Math.min(S.friends.length, d.lock.friends);
-    return `<div class="lk"><canvas></canvas><div class="lt"><b>${d.name}</b><small>${l ? `邀 ${d.lock.friends} 位好友（${have}/${d.lock.friends}），或者花 ${d.lock.coins} 捏币` : '已解锁，货架上能买'}</small>
-      ${l ? `<span class="bar"><i style="width:${(have / d.lock.friends) * 100}%"></i></span>` : ''}</div>
-      ${l ? `<button type="button" class="ghost" data-buy="${d.id}" ${S.coins < d.lock.coins ? 'disabled' : ''}>${d.lock.coins} 币解锁</button>` : '<span class="okmark" aria-label="已解锁">✓</span>'}</div>`; }).join('');
+  $('adBlk').hidden = !AD.on;
+  if (AD.on){ const n = adLeft(); $('adNote').innerHTML = `看完一段广告送 <b>${AD.coins}</b> 捏币。今天还能看 <b>${n}</b> 次${AD.demo ? '（现在是测试广告，不是真广告）' : ''}。`; $('adBtn').disabled = !n; $('adBtn').textContent = n ? `看广告 +${AD.coins} 捏币` : '明天再来'; }
+  const lk = $('lockList'); lk.innerHTML = ITEMS.filter(d => d.lock).map(d => { const l = locked(d), have = Math.min(S.friends.length, d.lock.friends), na = adNeed(d), seen = Math.min(na, S.adLock[d.id] || 0);
+    const how = `邀 ${d.lock.friends} 位好友（${have}/${d.lock.friends}）${na ? `、看 ${na} 次广告（${seen}/${na}）` : ''}，或者花 ${d.lock.coins} 捏币`;
+    const pct = Math.max(have / d.lock.friends, na ? seen / na : 0) * 100;
+    return `<div class="lk"><canvas></canvas><div class="lt"><b>${d.name}</b><small>${l ? how : '已解锁，货架上能买'}</small>
+      ${l ? `<span class="bar"><i style="width:${pct}%"></i></span>` : ''}</div>
+      ${l ? `<span class="lkb">${na ? `<button type="button" class="primary sm" data-ad="${d.id}" ${adLeft() ? '' : 'disabled'}>看广告 ${seen}/${na}</button>` : ''}<button type="button" class="ghost sm" data-buy="${d.id}" ${S.coins < d.lock.coins ? 'disabled' : ''}>${d.lock.coins} 币解锁</button></span>` : '<span class="okmark" aria-label="已解锁">✓</span>'}</div>`; }).join('');
   lk.querySelectorAll('canvas').forEach((cv, i) => drawThumb(cv, ITEMS.filter(d => d.lock)[i]));
   $('shareLeft').textContent = shareLeft(); $('giftNote').textContent = giftFree() ? '今天还能免费送 1 颗。' : '今天的免费名额用过了，再送要花那颗的价钱。'; }
+// ---- 看广告：领捏币 / 攒隐藏款解锁次数（没配广告位就整块不出现）----
+const AD = window.CPAds || { on: false };
+const adLeft = () => AD.on ? Math.max(0, AD.daily - (S.ad.day === today() ? S.ad.n : 0)) : 0;
+const adNeed = d => AD.on && d.lock && d.lock.ads ? d.lock.ads : 0;
+let adBusy = false;
+function watchAd(id){ if (!AD.on || adBusy) return; if (!adLeft()){ toast('今天的广告次数用完了，明天再来'); return; }
+  const d = id ? byId[id] : null; if (d && !locked(d)) return; Snd.init(); Snd.click(); adBusy = true;
+  AD.show(d ? `离解锁「${d.name}」近一步` : `领 ${AD.coins} 捏币`, (ok, msg) => { adBusy = false;
+    if (!ok){ if (msg) toast(msg); return; }
+    S.ad = { day: today(), n: (S.ad.day === today() ? S.ad.n : 0) + 1 };
+    if (d){ const n = (S.adLock[d.id] || 0) + 1; S.adLock[d.id] = n;
+      if (n >= adNeed(d)){ S.unlocked.push(d.id); toast(`「${d.name}」解锁了，去货架上找它`); } else toast(`再看 ${adNeed(d) - n} 次就解锁「${d.name}」`); }
+    else { S.coins += AD.coins; toast(`+${AD.coins} 捏币`); }
+    save(); coinsUI(); renderEarn(); renderShop(); Snd.coin(); }); }
 function buyUnlock(id){ const d = byId[id]; if (!d || !locked(d) || S.coins < d.lock.coins) return;
   S.coins -= d.lock.coins; S.unlocked.push(id); save(); coinsUI(); renderEarn(); renderShop(); Snd.init(); Snd.coin(); toast(`「${d.name}」解锁了，去货架上找它`); }
 
@@ -223,7 +244,7 @@ function buildShop(){
       <p class="matline"><i class="mdot" style="--mc:${MC[d.mat]}"></i>${MAT[d.mat].label}<span>${MAT[d.mat].feel}</span></p>
       <p class="tags"><span class="tg">芯 · ${coreOf(d).label}</span>${fillOf(d) ? `<span class="tg boom">爆浆 · ${fillOf(d).label}</span>` : ''}${mx.length ? `<span class="tg mix">内含 · ${mx.map(m => m.label).join('、')}</span>` : ''}${coreOf(d).string > 0.5 ? '<span class="tg">拉丝</span>' : ''}</p>
       <p class="desc">${d.desc}</p>
-      ${d.lock ? `<p class="lockline">邀 ${d.lock.friends} 位好友来捏就解锁，或者花 ${d.lock.coins} 捏币</p>` : ''}
+      ${d.lock ? `<p class="lockline">邀 ${d.lock.friends} 位好友来捏${adNeed(d) ? `、看 ${adNeed(d)} 次广告` : ''}就解锁，或者花 ${d.lock.coins} 捏币</p>` : ''}
       <div class="row2">
         <div class="meters"><span class="meter">脆 ${bars(d.crisp)}</span><span class="meter">软 ${bars(d.soft)}</span></div>
         <div class="qty"><button type="button" class="sub" aria-label="${d.name}少一颗">−</button><b class="num">0</b><button type="button" class="add" aria-label="${d.name}多一颗">+</button></div>
@@ -237,13 +258,13 @@ function buildShop(){
   const paint = () => grid.querySelectorAll('.card').forEach(c => { if (c.offsetParent) drawThumb(c.querySelector('canvas'), byId[c.dataset.id]); });
   let t = 0, lastW = 0; new ResizeObserver(() => { const w = grid.clientWidth; if (w === lastW) return; lastW = w; clearTimeout(t); t = setTimeout(paint, 80); }).observe(grid);
   const fills = ITEMS.filter(d => d.fill).length, mixes = ITEMS.filter(d => mixOf(d).length).length;
-  $('eyebrow').textContent = `新到剥壳荔枝 · 火鸡面溏心蛋 · 可剥玉米 · ${ITEMS.length} 颗 · ${fills} 颗会爆浆 · ${mixes} 颗有夹心料`;
+  $('eyebrow').textContent = `新到西瓜 · 榴莲 · 芝士烤肠 · 葡式蛋挞 · ${ITEMS.length} 颗 · ${fills} 颗会爆浆 · ${mixes} 颗有夹心料`;
   applyFilter(); }
 
 function applyFilter(){
   $('seg').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === filter));
   $('segNote').textContent = filter === 'all' ? '全都捏哪儿留哪儿、不回弹。芯按店里的叫法分七种：泥感绵密、胶感拉丝、超软蓬松、水感化开、丝滑细腻、麦芽糖黏糊、流心软糯。'
-    : filter === 'nu' ? '小红书上正火的：一刀切开的橙子、牛油果、猕猴桃，一排排能剥下来的玉米，剥了壳露出白果肉的荔枝，卧着溏心蛋的火鸡面，还有软乎乎的猫猫肉垫。全照真东西做，个个圆鼓鼓。'
+    : filter === 'nu' ? '这一批新到的：冰镇西瓜角、红心火龙果、整颗黄柠檬、艾草青团、芒果雪媚娘、芝士烤肠、葡式蛋挞、金枕榴莲、山竹、车厘子。全照真东西做，爆出来的馅和外皮是两种颜色，一眼就看得出来。'
     : filter === 'yam' ? '网上最火的那种：紫红的薯皮一捏裂成一大块一大块，橙红的流心从裂缝里鼓出来，一直捏会整根爆浆。'
     : filter === 'idea' ? '不是吃的，但摸起来、听起来都像真东西：一敲就开的晶洞石头、冻着气泡的老冰、透着岩浆的火山石、晒裂的泥块、刷了三十层蜡的黄油脆皮。'
     : filter === 'fill' ? '一直捏，越捏越鼓，壳一破里面的馅“噗”地爆出一大坨。套个袋子捏，馅会糊满袋子。'
@@ -377,7 +398,8 @@ function start(saved){
   $('meName').addEventListener('change', e => { const v = clip(e.target.value); if (v){ S.me.name = v; save(); } e.target.value = S.me.name; });
   $('invPoster').addEventListener('click', () => { closeModal('earn'); invitePoster(); });
   $('invCopy').addEventListener('click', () => sendLink(`${S.me.name} 请你来捏脆皮捏捏，咔嚓一声超解压！第一次来送 60 捏币：`, L.invite(), () => {}));
-  $('lockList').addEventListener('click', e => { const b = e.target.closest('[data-buy]'); if (b) buyUnlock(b.dataset.buy); });
+  $('lockList').addEventListener('click', e => { const b = e.target.closest('[data-buy]'); if (b) buyUnlock(b.dataset.buy); const a = e.target.closest('[data-ad]'); if (a) watchAd(a.dataset.ad); });
+  $('adBtn').addEventListener('click', () => watchAd(null));
   $('pvShare').addEventListener('click', posterShare);
   $('pvCopy').addEventListener('click', () => pv && copyText(pv.text + pv.url).then(ok => ok ? toast('链接已复制，去微信粘贴发给好友') : showLink(pv.text + pv.url)));
   $('soundBtn').addEventListener('click', e => { Snd.on = !Snd.on; Snd.init(); const b = e.currentTarget;
