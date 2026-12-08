@@ -593,12 +593,13 @@ const FS = '#ifdef GL_FRAGMENT_PRECISION_HIGH\n#define HP highp\n#else\n#define 
   'vec3 base=mix(shell,dough,bare);vec4 ic=texture2D(uI,vT)*uMx.w;base=base*(1.0-ic.a*bare)+ic.rgb*bare;base=base*(1.0-cr.a)+cr.rgb;float soft=max(bare,cr.a);' +
   'base*=1.0+(m.b-0.5)*0.75*uK.w*soft;' +
   // 表面细纹：蜡壳是细细的橘皮纹，面团按芯的颗粒感起绒；馅是光滑的
-  'vec4 n1=texture2D(uN,vT*5.0);vec4 n2=texture2D(uN,vT*16.0+vec2(0.37,0.71));vec2 rel=(n1.rg-0.5)*0.7+(n2.rg-0.5);' +
+  'vec4 n1=texture2D(uN,vT*5.0);vec4 n2=texture2D(uN,vT*16.0+vec2(0.37,0.71));vec4 n3=texture2D(uN,vT*44.0+vec2(0.61,0.13));vec2 rel=(n1.rg-0.5)*0.7+(n2.rg-0.5)+(n3.rg-0.5)*0.55*(1.0-soft);' +
+  'base*=1.0+(n1.b-0.5)*0.12*(1.0-soft);' +
   'float bs=uW.y*(1.0-soft)+(0.18+uK.w*1.8)*soft;vec3 n=normalize(normalize(vN)+vec3(rel*bs*(1.0-fa*0.9)*0.5+gm*7.0*(1.0-gap)*(1.0-m.g)*(1.0-fa),0.0));' +
   'vec3 L=normalize(vec3(-0.42,-0.62,0.66));float nl=dot(n,L);vec3 h=normalize(L+vec3(0.0,0.0,1.0));float nh=max(dot(n,h),0.0);float gz=1.0-clamp(n.z,0.0,1.0);' +
   // 棚拍的光：左上一块大柔光箱（反光是一大片柔的亮面，不是一个小白点），右下一点补光，边缘有一圈菲涅尔反光
   'vec3 rv=vec3(2.0*n.z*n.x,2.0*n.z*n.y,2.0*n.z*n.z-1.0);float rs=dot(rv,normalize(vec3(-0.46,-0.58,0.67)));' +
-  'float box=smoothstep(0.78,0.97,rs);float hot=smoothstep(0.95,0.995,rs);float fr=pow(gz,2.6);float kick=smoothstep(0.6,0.95,dot(rv,normalize(vec3(0.75,0.4,0.52))));' +
+  'float sb=mix(0.5,1.25,n3.b)*mix(0.82,1.12,n2.b);float box=smoothstep(0.78,0.97,rs)*mix(1.0,sb,1.0-soft);float hot=smoothstep(0.95,0.995,rs)*mix(1.0,sb*sb,1.0-soft);float fr=pow(gz,2.6);float kick=smoothstep(0.6,0.95,dot(rv,normalize(vec3(0.75,0.4,0.52))));' +
   // 蜡壳：暗面不是变灰而是更饱和（光在蜡里走了一段），亮面一层缎面的柔光
   'float ws=smoothstep(0.0,1.0,clamp((nl+0.32)/1.3,0.0,1.0));vec3 tnt=mix(vec3(1.0),base/(max(max(base.r,base.g),base.b)+0.03),0.55);' +
   'vec3 litS=base*mix(tnt*0.5+0.05,vec3(1.0),ws)*(0.8+0.2*vA);' +
