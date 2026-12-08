@@ -10,6 +10,13 @@ const rrect = (x, y, x0, y0, x1, y1, r) => { const cx = Math.max(x0 + r, Math.mi
 const starR = a => 0.5 + 0.5 * Math.pow(0.5 + 0.5 * Math.cos(5 * (a + Math.PI / 2)), 1.4);
 const inStar = (x, y, cx, cy, s) => { const dx = x - cx, dy = y - cy; return Math.hypot(dx, dy) < starR(Math.atan2(dy, dx)) * s; };
 
+// 红薯：两头尖、中间鼓的一根，有点弯，表面疙疙瘩瘩；一头钝一头尖（尖的那头带根须）
+const YAM = (len, thick, bend, rot, sd) => ({ len, thick, bend, rot, sd });
+const yamIn = o => { const ca = Math.cos(o.rot), sa = Math.sin(o.rot);
+  return (x, y) => { const u = x * ca + y * sa, v = -x * sa + y * ca, t = u / o.len; if (t <= -1 || t >= 1) return false;
+    const prof = o.thick * Math.pow(1 - t * t, t < 0 ? 0.78 : 0.42) * (1 + 0.05 * Math.sin(t * 7 + o.sd) + 0.035 * Math.sin(t * 16 + o.sd * 2.3));
+    return Math.abs(v - o.bend * (t * t - 0.3)) < prof; }; };
+
 const H = {
   base(c, R, stops, ox = -0.3, oy = -0.4, rr = 1.6){ const g = c.createRadialGradient(ox * R, oy * R, 0, 0, 0, rr * R);
     stops.forEach((s, i) => g.addColorStop(i / (stops.length - 1), s)); c.fillStyle = g; c.fillRect(-1.4 * R, -1.4 * R, 2.8 * R, 2.8 * R); },
@@ -17,18 +24,51 @@ const H = {
   el(c, R, x, y, rx, ry, col, rot = 0){ c.fillStyle = col; c.beginPath(); c.ellipse(x * R, y * R, rx * R, ry * R, rot, 0, TAU); c.fill(); },
   soft(c, x, y, rad, rgb, a){ const g = c.createRadialGradient(x, y, 0, x, y, rad); g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(1, `rgba(${rgb},0)`);
     c.fillStyle = g; c.beginPath(); c.arc(x, y, rad, 0, TAU); c.fill(); },
-  eyes(c, R, y, gap, r = 0.07){ for (const s of [-1, 1]){ H.dot(c, s * gap * R, y * R, r * R, '#2b1f1f'); H.dot(c, (s * gap - r * 0.3) * R, (y - r * 0.35) * R, r * 0.36 * R, '#fff'); } },
-  ovalEyes(c, R, y, gap, rx = 0.07, ry = 0.095){ for (const s of [-1, 1]){ H.el(c, R, s * gap, y, rx, ry, '#2b1f1f'); H.el(c, R, s * gap - rx * 0.3, y - ry * 0.4, rx * 0.4, ry * 0.32, '#fff'); } },
-  cheeks(c, R, y, gap, col = '255,120,140', a = 0.5){ for (const s of [-1, 1]) H.soft(c, s * gap * R, y * R, 0.15 * R, col, a); },
-  mouth(c, R, y, w = 0.08, col = '#5a3434'){ c.strokeStyle = col; c.lineWidth = 0.024 * R; c.lineCap = 'round'; c.beginPath();
+  eyes(c, R, y, gap, r = 0.07){ if (H.noFace) return; for (const s of [-1, 1]){ H.dot(c, s * gap * R, y * R, r * R, '#2b1f1f'); H.dot(c, (s * gap - r * 0.3) * R, (y - r * 0.35) * R, r * 0.36 * R, '#fff'); } },
+  ovalEyes(c, R, y, gap, rx = 0.07, ry = 0.095){ if (H.noFace) return; for (const s of [-1, 1]){ H.el(c, R, s * gap, y, rx, ry, '#2b1f1f'); H.el(c, R, s * gap - rx * 0.3, y - ry * 0.4, rx * 0.4, ry * 0.32, '#fff'); } },
+  cheeks(c, R, y, gap, col = '255,120,140', a = 0.5){ if (H.noFace) return; for (const s of [-1, 1]) H.soft(c, s * gap * R, y * R, 0.15 * R, col, a); },
+  mouth(c, R, y, w = 0.08, col = '#5a3434'){ if (H.noFace) return; c.strokeStyle = col; c.lineWidth = 0.024 * R; c.lineCap = 'round'; c.beginPath();
     c.arc(-w / 2 * R, y * R, w / 2 * R, 0.1, Math.PI - 0.1); c.arc(w / 2 * R, y * R, w / 2 * R, 0.1, Math.PI - 0.1); c.stroke(); },
-  smile(c, R, y, w = 0.14, col = '#5a3434'){ c.strokeStyle = col; c.lineWidth = 0.026 * R; c.lineCap = 'round'; c.beginPath(); c.arc(0, (y - w * 0.6) * R, w * R, 0.35, Math.PI - 0.35); c.stroke(); },
+  smile(c, R, y, w = 0.14, col = '#5a3434'){ if (H.noFace) return; c.strokeStyle = col; c.lineWidth = 0.026 * R; c.lineCap = 'round'; c.beginPath(); c.arc(0, (y - w * 0.6) * R, w * R, 0.35, Math.PI - 0.35); c.stroke(); },
   star(c, x, y, r, col){ c.fillStyle = col; c.beginPath(); for (let i = 0; i < 10; i++){ const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r;
     i ? c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr) : c.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } c.closePath(); c.fill(); },
   speck(c, R, r, n, cols, s0, s1, sp = 1.1){ for (let i = 0; i < n; i++) H.dot(c, (r() * 2 - 1) * sp * R, (r() * 2 - 1) * sp * R, (s0 + r() * (s1 - s0)) * R, cols[(r() * cols.length) | 0]); },
   sprinkles(c, R, r, n, cols, sp = 0.8){ for (let i = 0; i < n; i++){ c.save(); c.translate((r() * 2 - 1) * sp * R, (r() * 2 - 1) * sp * R); c.rotate(r() * TAU); c.fillStyle = cols[(r() * cols.length) | 0];
     c.beginPath(); c.roundRect(-0.04 * R, -0.012 * R, 0.08 * R, 0.024 * R, 0.012 * R); c.fill(); c.restore(); } },
   poly(c, R, pts, col){ c.fillStyle = col; c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x * R, y * R) : c.moveTo(x * R, y * R)); c.closePath(); c.fill(); },
+  // 薯皮：顺着长的方向有一道道细纹和斑驳，横着有一个个小芽眼，两头颜色深，沾一点土
+  // k = { light, mid, dark, deep, blot:[...], dust, char, syrup }
+  yamSkin(c, R, r, o, k){ const L = o.len * R, T = o.thick * R, mid = (u) => o.bend * ((u / o.len) ** 2 - 0.3) * R;
+    c.save(); c.rotate(o.rot); c.fillStyle = k.mid; c.fillRect(-1.6 * R, -1.6 * R, 3.2 * R, 3.2 * R);
+    const g = c.createLinearGradient(0, -T * 1.1, 0, T * 1.1); g.addColorStop(0, k.dark); g.addColorStop(0.28, k.light); g.addColorStop(0.6, k.mid); g.addColorStop(1, k.deep);
+    c.globalAlpha = 0.7; c.fillStyle = g; c.fillRect(-1.6 * R, -1.6 * R, 3.2 * R, 3.2 * R); c.globalAlpha = 1;
+    // 大块斑驳：拉长的椭圆，颜色深浅不一
+    for (let i = 0; i < 70; i++){ const u = (r() * 2 - 1) * L, v = mid(u / R) + (r() * 2 - 1) * T * 0.9; c.fillStyle = k.blot[(r() * k.blot.length) | 0];
+      c.globalAlpha = 0.08 + r() * 0.16; c.beginPath(); c.ellipse(u, v, (0.06 + r() * 0.2) * R, (0.02 + r() * 0.06) * R, (r() - 0.5) * 0.25, 0, TAU); c.fill(); }
+    c.globalAlpha = 1;
+    // 两头：颜色更深，尖的那头还有几根须
+    for (const s of [-1, 1]){ const u = s * L * 0.9; H.soft(c, u, mid(u / R), (s < 0 ? 0.32 : 0.26) * R, k.tip || '52,14,22', 0.6); }
+    c.lineCap = 'round'; c.strokeStyle = 'rgba(70,30,30,.55)'; c.lineWidth = 0.008 * R;
+    for (let i = 0; i < 4; i++){ const u0 = -L * (0.93 + r() * 0.04), v0 = mid(u0 / R) + (r() - 0.5) * 0.04 * R; c.beginPath(); c.moveTo(u0, v0); c.quadraticCurveTo(u0 - 0.06 * R, v0 + (r() - 0.5) * 0.1 * R, u0 - (0.08 + r() * 0.08) * R, v0 + (r() - 0.5) * 0.16 * R); c.stroke(); }
+    // 顺长方向的细纹（深一道浅一道）
+    for (let i = 0; i < 46; i++){ const u0 = (r() * 2 - 1) * L * 0.9, l = (0.15 + r() * 0.5) * R, v0 = (r() * 2 - 1) * T * 0.85, dk = r() < 0.6;
+      c.strokeStyle = dk ? 'rgba(45,10,18,.13)' : 'rgba(255,190,190,.08)'; c.lineWidth = (0.004 + r() * 0.006) * R; c.beginPath();
+      for (let j = 0; j <= 8; j++){ const u = u0 + l * j / 8, v = mid(u / R) + v0 * (1 - 0.3 * (u / L) ** 2) + Math.sin(j + i) * 0.006 * R; j ? c.lineTo(u, v) : c.moveTo(u, v); } c.stroke(); }
+    // 芽眼：零零散散的一小道弯弯的凹痕，方向不齐
+    for (let i = 0; i < 24; i++){ const u = (r() * 2 - 1) * L * 0.85, v = mid(u / R) + (r() * 2 - 1) * T * 0.75, l = (0.012 + r() * 0.022) * R, a = (r() - 0.5) * 0.9, ca = Math.sin(a) * l, sa = Math.cos(a) * l, bw = (r() - 0.5) * 0.02 * R;
+      c.strokeStyle = `rgba(40,10,16,${0.18 + r() * 0.16})`; c.lineWidth = (0.005 + r() * 0.004) * R; c.beginPath(); c.moveTo(u - ca, v - sa); c.quadraticCurveTo(u + bw, v, u + ca, v + sa); c.stroke(); }
+    // 一点土
+    for (let i = 0; i < 160; i++){ const u = (r() * 2 - 1) * L, v = mid(u / R) + (r() * 2 - 1) * T; H.dot(c, u, v, (0.002 + r() * 0.006) * R, k.dust || 'rgba(200,160,120,.28)'); }
+    // 烤过的：一块块焦斑
+    if (k.char) for (let i = 0; i < k.char; i++){ const u = (r() * 2 - 1) * L * 0.8, v = mid(u / R) + (r() * 2 - 1) * T * 0.6, rr = (0.04 + r() * 0.09) * R;
+      H.soft(c, u, v, rr * 1.7, '40,16,10', 0.3); for (let j = 0; j < 5; j++) H.soft(c, u + (r() - 0.5) * rr * 1.4, v + (r() - 0.5) * rr * 0.8, rr * (0.35 + r() * 0.4), '28,10,6', 0.45); }
+    // 流糖：皮上渗出来的一滩滩焦糖，亮亮的
+    if (k.syrup) for (let i = 0; i < k.syrup; i++){ const u = (r() * 2 - 1) * L * 0.75, v = mid(u / R) + (r() * 2 - 1) * T * 0.55, rr = (0.035 + r() * 0.07) * R;
+      const blob = (k2) => { c.beginPath(); for (let j = 0; j <= 14; j++){ const a = j / 14 * TAU, q = rr * k2 * (1 + 0.28 * Math.sin(a * 3 + i) + 0.12 * Math.sin(a * 5 + i * 2)); const x = u + Math.cos(a) * q * 1.6, y = v + Math.sin(a) * q * 0.75 + Math.max(0, Math.sin(a)) * q * 0.5; j ? c.lineTo(x, y) : c.moveTo(x, y); } c.closePath(); };
+      c.fillStyle = 'rgba(90,34,8,.35)'; blob(1.12); c.fill();
+      const gg = c.createLinearGradient(u, v - rr, u, v + rr * 1.2); gg.addColorStop(0, 'rgba(240,160,60,.8)'); gg.addColorStop(0.5, 'rgba(206,108,22,.78)'); gg.addColorStop(1, 'rgba(160,66,10,.8)'); c.fillStyle = gg; blob(1); c.fill();
+      c.strokeStyle = 'rgba(255,236,200,.7)'; c.lineWidth = 0.008 * R; c.beginPath(); c.moveTo(u - rr * 0.9, v - rr * 0.25); c.quadraticCurveTo(u - rr * 0.3, v - rr * 0.6, u + rr * 0.4, v - rr * 0.45); c.stroke(); }
+    c.restore(); },
   // 一颗亮亮的珠子（画在壳上做装饰）
   pearl(c, x, y, r, col){ const dk = col.split(',').map(v => Math.round(v * 0.72)).join(',');
     c.fillStyle = 'rgba(60,40,40,.15)'; c.beginPath(); c.arc(x + r * 0.12, y + r * 0.2, r, 0, TAU); c.fill();
@@ -39,6 +79,27 @@ const H = {
 
 const W = '252,250,246';
 const ITEMS = [
+// ---------- 红薯：这两年最火的那种，紫红的薯皮一捏裂成一块块，橙红的流心从缝里挤出来 ----------
+{ id:'yam', name:'流心烤红薯', yam:1, mat:'slime', wax:0.78, crack:1.35, pitch:2600, price:20, soft:5, crisp:5, tint:'#ffe7d9', dough:'255,140,44', core:'paste', fill:{ kind:'yam', amount:0.14 }, sheen:0.2, bump:0.5,
+  desc:'这两年最火的那款。紫红色的烤红薯皮，一按“咔”地裂成一大块一大块，橙红的流心从裂缝里鼓出来；一直捏，整根爆浆。',
+  inside:yamIn(YAM(1.12, 0.5, 0.09, -0.42, 1.3)),
+  paint(c, R, r){ H.yamSkin(c, R, r, YAM(1.12, 0.5, 0.09, -0.42, 1.3), { light:'#b4505c', mid:'#93303f', dark:'#6e2232', deep:'#4f1526', blot:['#5c1a2b', '#a8424c', '#7a3a34', '#c0606a'] }); } },
+
+{ id:'chestnut', name:'板栗黄心薯', yam:1, mat:'dough', wax:0.82, crack:1.25, pitch:2400, price:22, soft:4, crisp:5, tint:'#fff1d8', dough:'255,206,96', core:'clay', fill:{ kind:'chestnut', amount:0.12 }, sheen:0.16, bump:0.55,
+  desc:'土黄里透粉的薯皮，里面是金黄的板栗薯泥，泥感芯绵密不粘手；壳碎开一块块黄心，最后挤出一大坨薯泥。',
+  inside:yamIn(YAM(1.05, 0.54, -0.07, -0.3, 4.1)),
+  paint(c, R, r){ H.yamSkin(c, R, r, YAM(1.05, 0.54, -0.07, -0.3, 4.1), { light:'#d49a82', mid:'#b97a64', dark:'#946050', deep:'#6e4234', blot:['#8a5444', '#d8a890', '#a8705a', '#7a4a3c'], tip:'90,50,36', dust:'rgba(214,180,140,.35)' }); } },
+
+{ id:'ube', name:'紫薯流心', yam:1, mat:'slime', wax:0.72, crack:1.3, pitch:2800, price:22, soft:5, crisp:4, tint:'#efe0f6', dough:'138,62,178', core:'water', fill:{ kind:'ube', amount:0.13 }, sheen:0.22, bump:0.45,
+  desc:'紫黑色的薯皮，裂开是亮紫色的水感芯，软到化开；捏到最后爆出一坨紫薯泥，颜色正得发光。',
+  inside:yamIn(YAM(1.1, 0.48, 0.1, -0.55, 2.2)),
+  paint(c, R, r){ H.yamSkin(c, R, r, YAM(1.1, 0.48, 0.1, -0.55, 2.2), { light:'#7a4a6a', mid:'#55304a', dark:'#3e2036', deep:'#2a1424', blot:['#2e1828', '#8a5a7a', '#5a3a40', '#6e3a5c'], tip:'30,12,24', dust:'rgba(190,160,150,.25)' }); } },
+
+{ id:'candied', name:'糖心烤红薯', yam:1, mat:'crust', wax:0.88, crack:1.4, pitch:2300, price:24, soft:4, crisp:5, tint:'#ffe4cc', dough:'255,126,30', core:'malt', fill:{ kind:'syrup', amount:0.13 }, sheen:0.26, bump:0.5,
+  desc:'烤到流糖的那种：皮上一块块焦斑，亮亮的糖蜜渗出来；壳厚，“咔”一声塌下去，芯是麦芽糖一样拉丝，最后爆出一滩焦糖蜜。',
+  inside:yamIn(YAM(1.14, 0.5, 0.08, -0.36, 5.7)),
+  paint(c, R, r){ H.yamSkin(c, R, r, YAM(1.14, 0.5, 0.08, -0.36, 5.7), { light:'#a24a46', mid:'#80303a', dark:'#5e2028', deep:'#40121c', blot:['#4a1620', '#9a4a40', '#6a3a28', '#b0584e'], char:10, syrup:5 }); } },
+
 // ---------- 面团：按哪儿留哪儿 ----------
 { id:'cat', name:'猫猫头餐包', mat:'dough', wax:0.55, crack:1, pitch:3200, price:16, soft:4, crisp:4, tint:'#fbefe2', dough:'255,251,242',
   desc:'奶白面团的小猫脸，按下去的坑一直留着，壳一片片裂开。',
@@ -395,6 +456,12 @@ const ITEMS = [
     for (let i = 0; i < 6; i++) H.star(c, (r() * 1.4 - 0.7) * R, (r() * 1.4 - 0.7) * R, (0.04 + r() * 0.04) * R, r() > 0.5 ? '#ffe38a' : '#ffffff');
     H.eyes(c, R, 0.06, 0.26, 0.065); H.mouth(c, R, 0.19, 0.08, '#ffe3f0'); H.cheeks(c, R, 0.19, 0.44, '255,120,200', 0.55); } }
 ];
+
+// 吃的不画脸（真的捏捏就是做成食物的样子）；小动物、娃娃这些留着脸，归到“可爱款”
+const CUTE = new Set(['cat', 'frog', 'duck', 'puppy', 'penguin', 'carrot', 'matcha', 'bear', 'bunny', 'elephant', 'dream', 'sheep', 'girl', 'snowman', 'unicorn']);
+for (const d of ITEMS){ if (CUTE.has(d.id)){ d.cute = 1; continue; } const p = d.paint; d.paint = (c, R, r) => { H.noFace = true; try { p(c, R, r); } finally { H.noFace = false; } }; }
+// 货架顺序：红薯 → 吃的 → 隐藏款 → 可爱款
+const rank = d => d.yam ? 0 : d.cute ? 3 : d.lock ? 2 : 1; ITEMS.sort((a, b) => rank(a) - rank(b));
 
 window.CP_ITEMS = ITEMS; window.CP_H = H;
 })();
