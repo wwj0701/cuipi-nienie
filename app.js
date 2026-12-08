@@ -258,13 +258,13 @@ function buildShop(){
   const paint = () => grid.querySelectorAll('.card').forEach(c => { if (c.offsetParent) drawThumb(c.querySelector('canvas'), byId[c.dataset.id]); });
   let t = 0, lastW = 0; new ResizeObserver(() => { const w = grid.clientWidth; if (w === lastW) return; lastW = w; clearTimeout(t); t = setTimeout(paint, 80); }).observe(grid);
   const fills = ITEMS.filter(d => d.fill).length, mixes = ITEMS.filter(d => mixOf(d).length).length;
-  $('eyebrow').textContent = `新到西瓜 · 榴莲 · 芝士烤肠 · 葡式蛋挞 · ${ITEMS.length} 颗 · ${fills} 颗会爆浆 · ${mixes} 颗有夹心料`;
+  $('eyebrow').textContent = `新到流沙奶黄包 · 糖雪球 · 平安果 · 鸡蛋仔 · ${ITEMS.length} 颗 · ${fills} 颗会爆浆 · ${mixes} 颗有夹心料`;
   applyFilter(); }
 
 function applyFilter(){
   $('seg').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === filter));
   $('segNote').textContent = filter === 'all' ? '全都捏哪儿留哪儿、不回弹。芯按店里的叫法分七种：泥感绵密、胶感拉丝、超软蓬松、水感化开、丝滑细腻、麦芽糖黏糊、流心软糯。'
-    : filter === 'nu' ? '这一批新到的：冰镇西瓜角、红心火龙果、整颗黄柠檬、艾草青团、芒果雪媚娘、芝士烤肠、葡式蛋挞、金枕榴莲、山竹、车厘子。全照真东西做，爆出来的馅和外皮是两种颜色，一眼就看得出来。'
+    : filter === 'nu' ? '这一批新到的：流沙奶黄包、糖雪球山楂、平安果奶油苹果、爆浆大蓝莓、青提芝士、番茄炒蛋、港式鸡蛋仔、抹茶玛德琳、冰糖雪梨、红丝绒球、冻干酸奶块，还有一块能捏成渣的花泥。馅量翻了一倍多，一捏到底整颗爆开，浆甩得满桌都是。'
     : filter === 'yam' ? '网上最火的那种：紫红的薯皮一捏裂成一大块一大块，橙红的流心从裂缝里鼓出来，一直捏会整根爆浆。'
     : filter === 'idea' ? '不是吃的，但摸起来、听起来都像真东西：一敲就开的晶洞石头、冻着气泡的老冰、透着岩浆的火山石、晒裂的泥块、刷了三十层蜡的黄油脆皮。'
     : filter === 'fill' ? '一直捏，越捏越鼓，壳一破里面的馅“噗”地爆出一大坨。套个袋子捏，馅会糊满袋子。'
