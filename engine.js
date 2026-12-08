@@ -352,7 +352,7 @@ class Dough {
     for (let k = 0; k < V; k++){ if (!M[k]) continue; const A = J[k] * Math.sqrt(1 + this.grad(k, Z)) / G0[k], dn = Math.max(0, Z0[k] - Z[k]) / zm;
       const s = Math.max(Math.abs(Math.log(Math.max(0.05, J[k]))) * 1.2, (A - 1) * 1.6) + dn * 0.7 + Math.max(0, Z[k] - Z0[k]) / zm * 0.5;
       if (s > ST[k]) ST[k] = s; const op = Math.min(1, Math.max(0, (A - 1) * 2.6 + dn * 0.45)); if (op > OP[k]) OP[k] = op; }
-    if (this.cells){ const b = ev.burst, budget = [2 * b, 6 * b, 18 * b], cnt = ev.c; let pb = Math.round(3 * b);
+    if (this.cells){ const b = ev.burst * (1 + 0.8 * (this.cold || 0)), budget = [2 * b, 6 * b, 18 * b], cnt = ev.c; let pb = Math.round(3 * b);
       for (const c of this.cells){
         if (!c.done){ if (ST[c.k] >= c.th && cnt[c.lv] < budget[c.lv]){ cnt[c.lv]++; this.crack(c, ev); } continue; }
         if (c.peeled || c.lv === 0 || pb <= 0 || ST[c.k] < c.th + c.pth) continue;
@@ -373,11 +373,11 @@ class Dough {
     for (let k = 0; k < V; k++){ if (!M[k]) continue; const dx = P[2 * k] - f.fx, dy = P[2 * k + 1] - f.fy, d2 = dx * dx + dy * dy; if (d2 < bd){ bd = d2; best = k; } }
     const rf = f.rf;
     if (!f.contact && best >= 0 && Math.sqrt(bd) < rf * 0.9){ f.contact = true; f.zc = Math.max(Z[best], 0.3 * this.zmax); f.df = 0; ev.touch = 1; f.hit = true; }
-    const li = best >= 0 ? 1 - Math.min(1, this.CD[best]) : 0;
+    const li = best >= 0 ? 1 - Math.min(1, this.CD[best]) : 0, ic = this.cold || 0;
     if (f.contact && f.li != null && f.li - li > 0.03 && f.p > 0.2) ev.snap = Math.max(ev.snap, (f.li - li) * (0.5 + f.p) * (g.flat ? 1.4 : 1));
     f.li = li; ev.burst = Math.max(ev.burst, g.burst);
     // 壳没裂的时候顶着手指；一裂开，手指一下子陷进去
-    const tgt = Math.min(0.9, f.p * m.soft * this.core.soft * g.depth * (1 - (def.wax ?? 0.5) * m.resist * li * 0.85));
+    const tgt = Math.min(0.9, f.p * m.soft * this.core.soft * g.depth * (1 - (def.wax ?? 0.5) * m.resist * li * 0.85) * (1 - 0.5 * ic * li));
     if (f.contact) f.df += (tgt - f.df) * Math.min(1, dt * (tgt > f.df ? 16 : 3));
     const fz = f.contact ? Math.max(f.zc * (1 - f.df), this.zmax * 0.13) : 9, R3 = rf * 3.4, R3s = R3 * R3, pl = 1;
     let dvx = f.dvx, dvy = f.dvy, mv = Math.hypot(dvx, dvy); if (mv > 0.12){ dvx *= 0.12 / mv; dvy *= 0.12 / mv; mv = 0.12; }
@@ -392,7 +392,7 @@ class Dough {
       if (mv > 0 && d < gr){ const w = g.knead ? Math.pow(1 - d / gr, 1.3) * kd * (f.contact ? 1 : 0.4)
           : g.grab ? Math.pow(1 - d / gr, 1.2) * m.pull * (f.contact ? 1 : 0.4) : Math.pow(1 - d / gr, 1.5) * m.drag * g.drag * (f.contact ? 1 : 0.5);
         P[2 * k] += dvx * w; P[2 * k + 1] += dvy * w; ST[k] += mv * w * 1.4; }
-      if (f.contact && d < rf * 2){ let ld = f.p * li * (1 - d / (rf * 2)) * 0.62 * g.load; if (f.hit && d < rf * 1.5){ const im = (0.62 + 0.3 * g.load) * (1 - d / (rf * 1.5)); if (im > ld) ld = im; } if (ld > ST[k]) ST[k] = ld; } }
+      if (f.contact && d < rf * 2){ let ld = f.p * li * (1 - d / (rf * 2)) * 0.62 * g.load; if (f.hit && d < rf * 1.5){ const im = (0.62 + 0.3 * g.load) * (1 - d / (rf * 1.5)); if (im > ld) ld = im; } ld *= 1 + 0.4 * ic; if (ld > ST[k]) ST[k] = ld; } }
     // 拖着走的时候，手指跟着周围的表面高度走（按出一道沟），而不是把整片铲平
     if (f.contact && mv > 1e-4 && rc) f.zc += (Math.max(rs / rc, 0.3 * this.zmax) - f.zc) * Math.min(1, dt * 5);
     // 被挤开的面：一部分在手指旁边鼓起一圈（之后会塌成缓坡），一部分让整团面都胖一点、往外摊开一点——软东西按一处，别处跟着鼓
@@ -623,13 +623,13 @@ class Dough {
 }
 
 // ---------- 渲染 ----------
-const VS = 'attribute vec2 aP;attribute vec2 aT;attribute vec3 aN;attribute float aA;attribute float aS;attribute float aF;uniform vec2 uR;uniform vec2 uO;' +
-  'varying vec2 vT;varying vec3 vN;varying float vA;varying float vS;varying float vF;' +
-  'void main(){vec2 c=(aP+uO)/uR*2.0-1.0;gl_Position=vec4(c.x,-c.y,0.0,1.0);vT=aT;vN=aN;vA=aA;vS=aS;vF=aF;}';
+const VS = 'attribute vec2 aP;attribute vec2 aT;attribute vec3 aN;attribute float aA;attribute float aS;attribute float aF;attribute vec2 aI;uniform vec2 uR;uniform vec2 uO;' +
+  'varying vec2 vT;varying vec3 vN;varying float vA;varying float vS;varying float vF;varying vec2 vI;' +
+  'void main(){vec2 c=(aP+uO)/uR*2.0-1.0;gl_Position=vec4(c.x,-c.y,0.0,1.0);vT=aT;vN=aN;vA=aA;vS=aS;vF=aF;vI=aI;}';
 const FS = '#ifdef GL_FRAGMENT_PRECISION_HIGH\n#define HP highp\n#else\n#define HP mediump\n#endif\n' +
   'precision mediump float;uniform sampler2D uB;uniform sampler2D uD;uniform sampler2D uC;uniform sampler2D uX;uniform sampler2D uI;uniform sampler2D uN;uniform vec4 uMx;uniform vec4 uW;uniform float uM;uniform float uBias;uniform float uSh;' +
   'HP float hs(HP vec2 p){HP vec3 q=fract(vec3(p.xyx)*0.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}' +
-  'uniform float uG;uniform float uS;uniform vec3 uDo;uniform vec4 uK;uniform vec3 uFc;uniform vec4 uFk;uniform vec4 uDk;uniform vec4 uFg;uniform float uGf;varying vec2 vT;varying vec3 vN;varying float vA;varying float vS;varying float vF;' +
+  'uniform float uG;uniform float uS;uniform vec3 uDo;uniform vec4 uK;uniform vec3 uFc;uniform vec4 uFk;uniform vec4 uDk;uniform vec4 uFg;uniform float uGf;varying vec2 vT;varying vec3 vN;varying float vA;varying float vS;varying float vF;varying vec2 vI;' +
   'void main(){float fa=smoothstep(0.002,0.022,vF);if(uM>0.5){float a=max(texture2D(uB,vT,uBias).a,fa*0.9);gl_FragColor=mix(vec4(0.0,0.0,0.0,a*uSh),vec4(uDk.yzw*a*uSh*0.9,0.0),uDk.x);return;}' +
   'float stp=1.0-clamp(normalize(vN).z,0.0,1.0);stp=stp*stp;vec4 b=texture2D(uB,vT,stp*6.0);float ba=texture2D(uB,vT).a;vec4 m=texture2D(uD,vT);vec4 cr=texture2D(uC,vT);float al=max(ba,fa);if(al<0.002)discard;vec3 bc=b.rgb/max(b.a,0.002);' +
   // 裂缝：越被拉开露出越宽的面团；壳的断面是一圈浅色的厚度，缝里的面团靠近壳的地方有一点阴影（面团在壳下面一层）
@@ -670,6 +670,14 @@ const FS = '#ifdef GL_FRAGMENT_PRECISION_HIGH\n#define HP highp\n#else\n#define 
   'litF*=1.0-0.16*(1.0-smoothstep(0.01,0.05,vF))*(1.0-0.6*uFk.w);litF+=(hot*0.9+box*0.32+fr*0.12)*uFk.x+pow(nh,uFk.y)*uFk.x*0.3+pow(nh,uFk.y*4.0)*uFk.x*uFk.x*0.35+box*0.03;' +
   'if(uMx.y>0.0){HP vec2 fc2=floor(vT*300.0+7.0);float fh=hs(fc2);float ft=fract(fh*5.7+n.x*1.7+n.y*2.3+uMx.z*(0.3+0.6*fh));litF+=smoothstep(0.86,1.0,ft)*step(0.45,fh)*uMx.y*vec3(1.0,0.95,1.0)*1.5;}' +
   'col=mix(col,litF,fa*mix(1.0,0.45+0.55*smoothstep(0.0,0.07,vF),uFk.w));' +
+  // 冻过：一层哑光的白霜（一块块像冰花，裂开露出来的面团没有霜），细细的冰晶跟着闪；手指按化的地方是一片湿亮
+  'if(vI.x+vI.y>0.004){float ic=vI.x;float fn=n2.g*0.55+n3.r*0.45;float cov=clamp((ic*1.35-(1.0-fn)*0.42)*2.4,0.0,1.0)*(1.0-0.7*bare)*(1.0-0.6*fa);' +
+  'float wsf=smoothstep(0.0,1.0,clamp((dot(normalize(vN),L)+0.32)/1.3,0.0,1.0));vec3 fcol=mix(vec3(0.8,0.87,0.95),vec3(0.99,0.995,1.0),wsf)*(0.74+0.26*vA)+vec3(0.08,0.1,0.12)*fr;fcol=max(fcol,col*vec3(0.97,0.99,1.02));' +
+  'HP vec2 gp0=floor(vT*720.0);float grn=0.7*smoothstep(0.35,0.95,hs(gp0+11.7))+0.3*smoothstep(0.3,0.75,n2.b);' +
+  'col=mix(col*mix(vec3(1.0),vec3(0.95,0.98,1.03),min(1.0,ic*1.6)),mix(col,fcol,0.22+0.46*grn),cov);' +
+  'HP vec2 gp=vT*560.0;HP vec2 gq=floor(gp);vec2 gf=fract(gp)-0.5-(vec2(hs(gq+1.7),hs(gq+9.1))-0.5)*0.5;float gh=hs(gq+5.3);float tw=fract(gh*8.3+uMx.z*(0.35+0.7*gh)+n.x*1.7);' +
+  'col+=smoothstep(0.86,1.0,tw)*step(0.5,gh)*(1.0-smoothstep(0.1,0.24,length(gf)))*cov*vec3(0.92,0.97,1.0)*1.6;' +
+  'float wt=vI.y*(1.0-cov);col=col*(1.0-0.1*wt)+(hot*0.55+box*0.22+fr*0.08)*wt;}' +
   'if(uDk.x>0.0){vec2 dq=vT-uFg.xy;float ag=uFg.z*exp(-dot(dq,dq)/0.004)+uFg.w*exp(-dot(dq,dq)/0.02);' +
   'float yel=clamp((bc.r-bc.b)*4.0,0.0,1.0)*(1.0-bare);vec3 gc=mix(uDk.yzw,vec3(0.78,1.0,0.55),yel);'+
   // 夜光的星星月亮（奶黄色的块）发黄绿色的光，胶体发蓝光
@@ -698,7 +706,7 @@ class GLView {
     if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return; gl.useProgram(pr); this.pr = pr; this.ok = true;
     const U = n => gl.getUniformLocation(pr, n), A = n => gl.getAttribLocation(pr, n);
     this.u = { R: U('uR'), O: U('uO'), M: U('uM'), Bias: U('uBias'), Sh: U('uSh'), G: U('uG'), S: U('uS'), Do: U('uDo'), K: U('uK'), Fc: U('uFc'), Fk: U('uFk'), Mx: U('uMx'), W: U('uW'), Dk: U('uDk'), Fg: U('uFg'), Gf: U('uGf') };
-    this.a = { P: A('aP'), T: A('aT'), N: A('aN'), A: A('aA'), S: A('aS'), F: A('aF') };
+    this.a = { P: A('aP'), T: A('aT'), N: A('aN'), A: A('aA'), S: A('aS'), F: A('aF'), I: A('aI') };
     gl.uniform1i(U('uB'), 0); gl.uniform1i(U('uD'), 1); gl.uniform1i(U('uC'), 2); gl.uniform1i(U('uX'), 3); gl.uniform1i(U('uI'), 4); gl.uniform1i(U('uN'), 5);
     const uv = new Float32Array(V * 2); for (let j = 0; j < N1; j++) for (let i = 0; i < N1; i++){ const k = j * N1 + i; uv[2 * k] = i / N; uv[2 * k + 1] = j / N; }
     const idx = new Uint16Array(N * N * 6); let q = 0;
@@ -707,6 +715,7 @@ class GLView {
     const buf = (type, data, usage) => { const b = gl.createBuffer(); gl.bindBuffer(type, b); gl.bufferData(type, data, usage); return b; };
     this.bP = buf(gl.ARRAY_BUFFER, this.pos, gl.DYNAMIC_DRAW); this.bT = buf(gl.ARRAY_BUFFER, uv, gl.STATIC_DRAW); this.bN = buf(gl.ARRAY_BUFFER, this.nrm, gl.DYNAMIC_DRAW);
     this.bA = buf(gl.ARRAY_BUFFER, this.ao, gl.DYNAMIC_DRAW); this.bS = buf(gl.ARRAY_BUFFER, this.op, gl.DYNAMIC_DRAW); this.bF = buf(gl.ARRAY_BUFFER, this.fz, gl.DYNAMIC_DRAW); this.bI = buf(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW); this.nI = idx.length;
+    this.ic0 = new Float32Array(V * 2); this.bIc = buf(gl.ARRAY_BUFFER, this.ic0, gl.DYNAMIC_DRAW);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     const blank = document.createElement('canvas'); blank.width = blank.height = 4; this.blank = blank;
     this.texB = new Map(); gl.activeTexture(gl.TEXTURE1); this.tD = this.tex(false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, blank);
@@ -743,6 +752,7 @@ class GLView {
     gl.viewport(0, 0, this.cv.width, this.cv.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); if (this.under){ this.under(gl); gl.useProgram(this.pr); }
     const at = (b, loc, n, data) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); if (data) gl.bufferSubData(gl.ARRAY_BUFFER, 0, data); gl.vertexAttribPointer(loc, n, gl.FLOAT, false, 0, 0); gl.enableVertexAttribArray(loc); };
     at(this.bP, this.a.P, 2, pos); at(this.bT, this.a.T, 2); at(this.bN, this.a.N, 3, nr); at(this.bA, this.a.A, 1, ao); at(this.bS, this.a.S, 1, op); at(this.bF, this.a.F, 1, fz);
+    { const icd = d.ICE || (this.icOn ? this.ic0 : null); this.icOn = !!d.ICE; if (this.a.I >= 0) at(this.bIc, this.a.I, 2, icd); }
     const tb = this.body(d.def); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tb);
     const now = performance.now(), fresh = this.lastD !== d; this.lastD = d;
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.tD);
@@ -812,13 +822,16 @@ const Snd = { on: true, c: null, px: 0, pm: 1,
     this.lg.gain.setTargetAtTime(g, t, 0.04); this.lf.frequency.setTargetAtTime(150 + Math.min(1, rate) * 620 * tone, t, 0.05); },
   crack(def, lv, n, fresh = 0.5){ if (!this.ok()) return; const t = this.c.currentTime;
     const C = [{ f: 0.55, g: 0.95, d0: 0.01, d1: 0.04, per: 7, sp: 0.05 }, { f: 0.85, g: 0.62, d0: 0.006, d1: 0.024, per: 4, sp: 0.045 }, { f: 1.3, g: 0.4, d0: 0.003, d1: 0.013, per: 2, sp: 0.04 }][lv];
-    const hard = def.wax ?? 0.5, k = Math.min(44, Math.round(n * C.per)), sp = C.sp * Math.sqrt(Math.min(5, n)), cs = (0.7 + hard * 0.4) * (0.72 + 0.55 * fresh), pp = def.pitch * this.pm * (0.94 + 0.12 * fresh);
+    const hard = def.wax ?? 0.5, ice = this.ice || 0, k = Math.min(44, Math.round(n * C.per * (1 + 0.5 * ice))), sp = C.sp * Math.sqrt(Math.min(5, n)), cs = (0.7 + hard * 0.4) * (0.72 + 0.55 * fresh) * (1 + 0.5 * ice), pp = def.pitch * this.pm * (0.94 + 0.12 * fresh) * (1 + 0.22 * ice);
+    // 冻过的壳：断得更脆更亮，夹着几声冰碴的“叮”
+    if (ice > 0.15 && lv < 2) this.grain(t, 7200, 0.7, 0.4 * ice, 0.004, 'highpass');
     // 断开的那一瞬间：极短的一下“咔”（什么频率都有），硬壳的板子再“叮”地振一下
     if (lv < 2){ this.grain(t, 2200 + 1200 * hard, 0.5, (0.75 - lv * 0.25) * cs, 0.0025, 'highpass'); this.tone(t, 260 - lv * 60, 90, 0.14 - lv * 0.05, 0.05);
       if (hard > 0.6) this.grain(t + 0.001, pp * (0.85 + Math.random() * 0.3), 16, 0.22 * (hard - 0.4) * (1 - lv * 0.4), 0.035); }
     // 后面跟着一串细碎的裂响：越往后越稀、越轻（真的裂纹是一下子跑开、再零星补几声）
     for (let i = 0; i < k; i++){ const e = Math.pow(Math.random(), 1.8), tt = t + e * sp; this.grain(tt, pp * C.f * (0.55 + Math.random() * 1.1), 0.8 + Math.random() * 2.4, C.g * cs * (0.35 + 0.65 * Math.random()) * (1 - 0.55 * e), C.d0 + Math.random() * (C.d1 - C.d0));
-      if ((def.glassy || def.mat === 'frost') && Math.random() < 0.1) this.tone(tt, def.pitch * (1 + Math.random()), def.pitch * (0.8 + Math.random()), 0.04, 0.05 + Math.random() * 0.06, 'triangle'); } },
+      if ((def.glassy || def.mat === 'frost') && Math.random() < 0.1) this.tone(tt, def.pitch * (1 + Math.random()), def.pitch * (0.8 + Math.random()), 0.04, 0.05 + Math.random() * 0.06, 'triangle');
+      if (ice > 0.15 && Math.random() < 0.12 * ice) this.tone(tt, 2400 + Math.random() * 3200, 1800 + Math.random() * 1600, 0.035 * ice, 0.05, 'triangle'); } },
   snap(def, k){ if (!this.ok()) return; const t = this.c.currentTime; k = Math.min(1, k);
     this.grain(t, def.pitch * 1.8, 0.7, 0.9 * k + 0.2, 0.014, 'highpass'); this.crack(def, 0, 1 + 2 * k); this.tone(t, 150 + 60 * (def.wax ?? 0.5), 52, 0.3 + 0.25 * k, 0.13); },
   crinkle(def, n, left = 1){ if (!this.ok()) return; const t = this.c.currentTime, fine = 1 - left, p = def.pitch * this.pm * (1 + fine * 0.7);
@@ -872,8 +885,31 @@ const Snd = { on: true, c: null, px: 0, pm: 1,
     for (let i = 0; i < n; i++) this.grain(t + Math.random() * 0.035, (4200 + Math.random() * 5200) * (0.85 + fresh * 0.3), 1.2, (0.05 + Math.random() * 0.07) * (0.45 + 0.55 * fresh), 0.004 + Math.random() * 0.011); },
   // 闪粉露出来：叮铃一下
   shimmer(){ if (!this.ok()) return; const t = this.c.currentTime; [5274, 6272, 7040].forEach((f, i) => this.tone(t + i * 0.045, f * (0.97 + Math.random() * 0.06), f, 0.022, 0.28)); },
-  snapStr(){ if (!this.ok()) return; const t = this.c.currentTime; this.tone(t, 520, 230, 0.12, 0.06, 'triangle'); this.grain(t, 700, 2, 0.1, 0.03); }
+  snapStr(){ if (!this.ok()) return; const t = this.c.currentTime; this.tone(t, 520, 230, 0.12, 0.06, 'triangle'); this.grain(t, 700, 2, 0.1, 0.03); },
+  // 倒放的声音只用 grain / tone / sweep 三样拼（小游戏里只换了这三样）：
+  // 按下倒带键“咔哒”；倒带时每一小段放一下“呜”，越转越快越尖；裂纹合上是一串由轻到响、一下收住的“咔咔咔”
+  rwStart(){ if (!this.ok()) return; const t = this.c.currentTime; this.tone(t, 700, 380, 0.09, 0.035, 'triangle'); this.grain(t, 2400, 1, 0.22, 0.012, 'highpass'); this.tone(t + 0.05, 180, 120, 0.12, 0.06); },
+  rwTick(sp){ if (!this.ok()) return; const t = this.c.currentTime, f = 140 + 520 * sp;
+    this.tone(t, f, f * 1.05, 0.05 + 0.05 * sp, 0.1, 'triangle'); this.grain(t, 700 + 2600 * sp, 1.3, 0.05 + 0.07 * sp, 0.08); },
+  rwStop(){},
+  unCrack(def, n){ if (!this.ok()) return; const t = this.c.currentTime;
+    for (let i = 0; i < n; i++){ const t0 = t + Math.random() * 0.04, f = def.pitch * (0.6 + Math.random() * 1.1), m = 3 + ((Math.random() * 3) | 0);
+      for (let j = 0; j < m; j++) this.grain(t0 + j * 0.011, f * (0.9 + j * 0.08), 1.5, (0.04 + 0.2 * Math.pow((j + 1) / m, 2)) * (0.7 + Math.random() * 0.4), 0.006 + 0.004 * j); } },
+  // 浆被“吸”回去：越来越响、越来越亮的几下“咻”，最后“啵”地收住
+  unBurst(){ if (!this.ok()) return; const t = this.c.currentTime;
+    for (let i = 0; i < 6; i++) this.sweep(t + i * 0.045, 240 + i * 320, 600 + i * 520, 3, 0.05 + 0.07 * i, 0.07, 'lowpass');
+    this.tone(t + 0.27, 120, 420, 0.16, 0.08); this.grain(t + 0.29, 1800, 1, 0.3, 0.015, 'highpass'); },
+  restore(){ if (!this.ok()) return; const t = this.c.currentTime; this.tone(t, 300, 900, 0.18, 0.1); this.grain(t, 1400, 1, 0.25, 0.03); [1047, 1568].forEach((f, i) => this.tone(t + 0.07 + i * 0.07, f, f, 0.09, 0.25, 'triangle')); },
+  // 冻一下：冰箱门“嘭”一声，冷气“嘶”地冒出来，几声冰碴“叮”；霜一点点结上去是细细的“滋滋”
+  freeze(){ if (!this.ok()) return; const t = this.c.currentTime; this.tone(t, 95, 48, 0.32, 0.22); this.grain(t, 300, 0.7, 0.3, 0.08, 'lowpass');
+    this.sweep(t + 0.05, 7000, 2200, 0.8, 0.13, 0.7, 'highpass'); for (let i = 0; i < 4; i++) this.tone(t + 0.25 + i * 0.17 + Math.random() * 0.05, 3200 + Math.random() * 2600, 2600 + Math.random() * 1500, 0.035, 0.12, 'triangle'); },
+  frost(n){ if (!this.ok()) return; const t = this.c.currentTime; for (let i = 0; i < n; i++) this.grain(t + Math.random() * 0.06, 4500 + Math.random() * 5000, 3 + Math.random() * 4, 0.05 + Math.random() * 0.06, 0.002 + Math.random() * 0.004); }
 };
+// 冷气：一团软软的白雾（画一次存起来，雾气都用它）；倒放时的录像带扫描线
+let mistCv = null, scanCv = null;
+function mistSprite(){ if (mistCv) return mistCv; const S = 64, c = mistCv = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d'), g = x.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+  g.addColorStop(0, 'rgba(250,253,255,.95)'); g.addColorStop(0.45, 'rgba(238,246,255,.5)'); g.addColorStop(1, 'rgba(232,242,255,0)'); x.fillStyle = g; x.fillRect(0, 0, S, S); return c; }
+function scanPat(x){ if (!scanCv){ scanCv = document.createElement('canvas'); scanCv.width = 4; scanCv.height = 3; const c = scanCv.getContext('2d'); c.fillStyle = 'rgba(0,10,30,.22)'; c.fillRect(0, 0, 4, 1); } return x.createPattern(scanCv, 'repeat'); }
 let frostCv = null;
 function frostPat(x){ if (!frostCv){ const S = 96, c = document.createElement('canvas'); c.width = c.height = S; const y = c.getContext('2d'), im = y.createImageData(S, S), r = rng(11);
     for (let i = 0; i < S * S; i++){ const v = r(); im.data[4 * i] = im.data[4 * i + 1] = im.data[4 * i + 2] = 255; im.data[4 * i + 3] = (v * v * 60) | 0; } y.putImageData(im, 0, 0); frostCv = c; }
@@ -892,7 +928,7 @@ function buzz(ms){ try { const ua = navigator.userActivation; if (ua && !ua.hasB
 // ---------- 捏捏台 ----------
 class Stage {
   constructor(els, cb){ this.glc = els.gl; this.fx = els.fx; this.cb = cb; this.fxx = this.fx.getContext('2d'); this.view = new GLView(this.glc); this.ok = this.view.ok;
-    window.CP.stage = this; this.fingers = new Map(); this.falling = []; this.table = []; this.absorb = []; this.flashes = []; this.texts = []; this.bagId = 'none'; this.bub = []; this.marks = []; this.snaps = []; this.lastWet = 0; this.lastBag = 0; this.parts = []; this.ripples = []; this.combo = 0; this.comboT = -9; this.cbig = 0; this.mile = 0; this.crushes = 0; this.t = 0; this.shake = 0; this.lastSay = -9; this.presses = 0; this.g = 'poke'; this.lastLand = 0;
+    window.CP.stage = this; this.fingers = new Map(); this.falling = []; this.table = []; this.absorb = []; this.flashes = []; this.texts = []; this.bagId = 'none'; this.bub = []; this.marks = []; this.snaps = []; this.lastWet = 0; this.lastBag = 0; this.parts = []; this.ripples = []; this.combo = 0; this.comboT = -9; this.cbig = 0; this.mile = 0; this.crushes = 0; this.t = 0; this.shake = 0; this.lastSay = -9; this.presses = 0; this.g = 'poke'; this.lastLand = 0; this.mists = [];
     this.manual = !!els.manual; this.layoutFn = els.layout || null; this.dprMax = els.dpr || 2; if (this.manual){ this.resize(els.w, els.h); return; }
     const L = e => { const r = this.fx.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
     this.fx.addEventListener('pointerdown', e => { if (this.fingers.size >= 2) return; Snd.init(); try { this.fx.setPointerCapture(e.pointerId); } catch (_){}
@@ -904,14 +940,15 @@ class Stage {
     new ResizeObserver(() => this.resize()).observe(this.fx); this.resize(); }
   setGesture(id){ if (GEST[id]) this.g = id; }
   release(f){ for (const q of f.sub || [f]) if (q.anc && q.anc.on) this.snapStr(q); }
-  down(id, x, y){ if (this.replay){ this.endReplay(); return; } const r = Math.random; this.fingers.set(id, { x, y, p: 0, g: GEST[this.g], contact: false, fx: null, fy: null, sub: null, fresh: true, lx: x, ly: y, wr: Array.from({ length: 9 }, (_, i) => ({ a: i / 9 * TAU + r() * 0.5, l: 0.35 + r() * 0.65, b: (r() - 0.5) * 0.5 })) });
+  down(id, x, y){ if (this.rw){ this.rw.age = Math.max(this.rw.age, this.rw.T); return; } if (this.replay){ this.endReplay(); return; } const r = Math.random; this.fingers.set(id, { x, y, p: 0, g: GEST[this.g], contact: false, fx: null, fy: null, sub: null, fresh: true, lx: x, ly: y, wr: Array.from({ length: 9 }, (_, i) => ({ a: i / 9 * TAU + r() * 0.5, l: 0.35 + r() * 0.65, b: (r() - 0.5) * 0.5 })) });
     if (this.bagId !== 'none' && this.inBag(x, y)){ Snd.bag(this.bagId, 9); }
-    if (this.d){ this.presses++; if (!this.started) this.started = this.t; this.cb.onTouch && this.cb.onTouch(); } }
+    if (this.d){ this.presses++; if (!this.started) this.started = this.t; this.cb.onTouch && this.cb.onTouch(); if (this.presses === 1) this.ui(); } }
+  ui(){ this.cb.onUi && this.cb.onUi(); }
   resize(W, H){ if (W){ this.mw = W; this.mh = H; } const r = this.mw ? { width: this.mw, height: this.mh } : this.fx.getBoundingClientRect(); this.dpr = Math.min(this.dprMax || 2, devicePixelRatio || 1); this.w = r.width || 1; this.h = r.height || 1;
     for (const c of [this.glc, this.fx]){ c.width = Math.round(this.w * this.dpr); c.height = Math.round(this.h * this.dpr); }
     this.view.w = this.w; this.view.h = this.h; this.cx = this.w / 2; this.cy = this.h * 0.44; this.R = Math.max(70, Math.min(this.w * 0.33, this.h * 0.24, 230));
     if (this.layoutFn){ const o = this.layoutFn(this.w, this.h); this.cx = o.cx; this.cy = o.cy; this.R = o.R; } this.freshBag(); }
-  load(def){ this.def = def; this.d = new Dough(def, true); this.done = false; this.presses = 0; this.started = 0; this.replay = null; this.rec = null;
+  load(def, dough){ this.def = def; this.d = dough || new Dough(def, true); this.done = false; this.presses = 0; this.started = 0; this.replay = null; this.rec = null; this.rw = null; this.frz = null; this.hist = null; this.mists.length = 0; this.wasCold = false; Snd.ice = 0;
     this.bagId = def.bag || this.userBag || this.bagId; if (!def.glow){ this.dark = false; this.view.dark = false; }
     this.falling.length = 0; this.table.length = 0; this.absorb.length = 0; this.flashes.length = 0; this.texts.length = 0; this.lastPct = -1; this.saidFull = false;
     this.parts.length = 0; this.ripples.length = 0; this.combo = 0; this.cbig = 0; this.mile = 0; this.crushes = 0; this.maxCombo = 0; this.beadsOut = 0; this.freshBag(); }
@@ -920,8 +957,9 @@ class Stage {
     const loop = now => { if (!this.running) return; requestAnimationFrame(loop); this.frame(now); };
     requestAnimationFrame(loop); }
   frame(now){ const dt = Math.min(0.033, (now - this.last) / 1000); if (!(dt > 0.0005)) return false; this.last = now;
+    if (this.rw){ this.rewindFrame(dt); return true; }
     if (this.replay){ this.replayFrame(dt); return true; }
-    this.t += dt; this.update(dt); this.draw(); this.recTick(dt); return true; }
+    this.t += dt; this.update(dt); this.draw(); this.recTick(dt); this.histTick(dt); return true; }
   // ---------- 慢动作回放：快爆的时候开始一帧帧记下捏捏的形状和飞出去的浆点，爆完放一遍慢镜头 ----------
   recTick(dt){ const d = this.d; if (!d || !d.fill) return;
     if (!this.rec || this.rec.d !== d){ if (this.rec && this.rec.d !== d) this.rec = null; if (d.popped || d.pres / d.need < 0.4) return; this.rec = { d, buf: [], pool: [], t: 0, post: -1, popT: 0 }; }
@@ -934,10 +972,10 @@ class Stage {
   startReplay(){ const r = this.rec, d = this.d; if (!r || r.buf.length < 8) return; r.shown = true;
     const keep = { P: d.P.slice(), Z: d.Z.slice(), FZ: d.FZ.slice(), OP: d.OP.slice(), parts: this.parts, falling: this.falling, ripples: this.ripples, texts: this.texts, flashes: this.flashes, combo: this.combo, shake: this.shake };
     this.fingers.clear(); this.flashes = []; this.combo = 0;
-    this.replay = { keep, clock: r.buf[0].t, t1: r.buf[r.buf.length - 1].t, popT: r.popT, i: 0, boom: false, age: 0 }; }
+    this.replay = { keep, clock: r.buf[0].t, t1: r.buf[r.buf.length - 1].t, popT: r.popT, i: 0, boom: false, age: 0 }; this.ui(); }
   endReplay(){ const R0 = this.replay, d = this.d; if (!R0) return; const k = R0.keep; this.replay = null;
     d.P.set(k.P); d.Z.set(k.Z); d.FZ.set(k.FZ); d.OP.set(k.OP); this.parts = k.parts; this.falling = k.falling; this.ripples = k.ripples; this.texts = k.texts; this.flashes = k.flashes; this.combo = k.combo; this.shake = 0;
-    this.fingers.clear(); if (this.rec){ this.rec.buf.length = 0; this.rec.pool.length = 0; } }
+    this.fingers.clear(); if (this.rec){ this.rec.buf.length = 0; this.rec.pool.length = 0; } this.ui(); }
   replayFrame(dt){ const R0 = this.replay, B = this.rec.buf, d = this.d; R0.age += dt;
     // 快到爆的时候正常速度，爆的一瞬间降到 0.25 倍，后面慢慢回到 0.5 倍
     const rel = R0.clock - R0.popT, sp = rel < -0.12 ? 1 : rel < 0.55 ? 0.25 : 0.25 + Math.min(0.3, (rel - 0.55) * 0.8); R0.clock += dt * sp;
@@ -961,7 +999,105 @@ class Stage {
     x.fillStyle = this.dark ? 'rgba(220,236,255,.22)' : 'rgba(20,20,24,.18)'; x.fillRect(cx - bw / 2, by, bw, 3); x.fillStyle = '#ff3d5a'; x.fillRect(cx - bw / 2, by, bw * pr, 3);
     x.font = '700 12px "Noto Sans SC",sans-serif'; x.textAlign = 'center'; x.fillStyle = this.dark ? 'rgba(226,240,255,.7)' : 'rgba(29,29,31,.62)'; x.fillText('点一下跳过', cx, by + 18); x.restore(); }
 
-  stop(){ this.running = false; this.fingers.clear(); if (Snd.c) Snd.squish(0, 1); }
+  // ---------- 倒放复原：整局悄悄记几十张“关键帧”；点一下，整个过程倒着放——裂缝合上、浆缩回去、碎渣飞回来，变回刚端上来的那一颗 ----------
+  histTick(dt){ const d = this.d; if (!d) return; let H = this.hist;
+    if (!H || H.d !== d){ H = this.hist = { d, f: [], pool: H ? H.pool.concat(H.f) : [], iv: 0.08, acc: 0, t: 0 }; }
+    H.t += dt; if (this.fingers.size || d.emit || d.reform > 0 || this.frz) this.lastAct = Math.max(this.lastAct || 0, this.t);
+    if (this.t - (this.lastAct ?? -9) > 0.6 || (H.acc += dt) < H.iv) return; H.acc = 0;
+    const fr = H.pool.pop() || { P: new Float32Array(2 * V), Z: new Float32Array(V), FZ: new Float32Array(V), OP: new Float32Array(V) };
+    fr.P.set(d.P); fr.Z.set(d.Z); fr.FZ.set(d.FZ); fr.OP.set(d.OP); fr.cz = d.crazed; H.f.push(fr);
+    // 记满了就隔一张扔一张、间隔翻倍：捏多久都只占几 MB，从头到尾都有
+    if (H.f.length >= 48){ const keep = []; H.f.forEach((q, i) => (i % 2 ? H.pool : keep).push(q)); H.f = keep; H.iv *= 2; } }
+  canRewind(){ return !!(this.d && this.presses && !this.rw); }
+  rewind(){ const d = this.d; if (!this.canRewind()) return false; if (this.replay) this.endReplay();
+    const H = this.hist && this.hist.d === d ? this.hist : null, fresh = new Dough(this.def, true), R = this.R;
+    const seq = [{ P: d.P.slice(), Z: d.Z.slice(), FZ: d.FZ.slice(), OP: d.OP.slice(), cz: d.crazed }, ...(H ? H.f.slice().reverse() : []), { P: fresh.P, Z: fresh.Z, FZ: fresh.FZ, OP: fresh.OP, cz: 0 }];
+    const snap = cv => { if (!cv) return null; const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; c.getContext('2d').drawImage(cv, 0, 0); return c; };
+    // 爆过浆的：浆量掉到两成以下的那一刻，放一声“咻”地吸回去
+    let unPop = -1; if (d.popped){ const fv = seq.map(f => { let v = 0; for (let k = 0; k < V; k += 3) v += f.FZ[k]; return v; }); for (let i = 1; i < seq.length; i++) if (fv[i] < fv[0] * 0.2){ unPop = i - 0.5; break; } }
+    // 桌上的碎渣：最后掉下去的最先飞回来，落回面团上
+    const spots = []; for (let k = 0; k < V; k++) if (fresh.M[k] && fresh.Z[k] > fresh.zmax * 0.45) spots.push(k);
+    const tb = this.table.slice(-140), fly = tb.map((t, i) => { const k = spots[(Math.random() * spots.length) | 0] || 0, o = 1 - (i + 1) / tb.length;
+      return { s: t.s, x0: t.x, y0: t.y, rot: t.rot, ux: fresh.P[2 * k], uy: fresh.P[2 * k + 1], t0: 0.04 + 0.6 * o + Math.random() * 0.06, dur: 0.16 + Math.random() * 0.1, h: R * (0.12 + Math.random() * 0.25), vr: (Math.random() - 0.5) * 6, done: false }; });
+    const T = Math.min(2.8, 1.6 + seq.length * 0.025), span = Math.max(1, this.t - (this.started || this.t));
+    this.table.length = 0; this.falling.length = 0; this.absorb.length = 0; this.parts.length = 0; this.ripples.length = 0; this.texts.length = 0; this.flashes.length = 0;
+    this.fingers.clear(); this.combo = 0; this.cbig = 0; this.frz = null; this.shake = 0; this.mists.length = 0; if (Snd.c) Snd.squish(0, 1);
+    this.rw = { seq, fresh, T, span, age: 0, heal: 0, hd: -1, cz0: d.crazed, m0: snap(d.mcv), c0: snap(d.ccv), i0: snap(d.icv), fz: d.ICE ? d.ICE.slice() : null, fly, unPop, popped: false, keep: 1, sk: 0, ltk: 0 };
+    Snd.init(); Snd.rwStart(); buzz(10); this.ui(); return true; }
+  rewindFrame(dt){ const R0 = this.rw, d = this.d; R0.age += dt; const q = Math.min(1, R0.age / R0.T);
+    if (q >= 1){ this.endRewind(); this.draw(); return; }
+    // 先慢后快再慢：像倒带一样转起来，快到头了慢慢停住
+    const u = q < 0.5 ? 2 * q * q : 1 - 2 * (1 - q) * (1 - q), S = R0.seq, s = u * (S.length - 1), i = Math.min(S.length - 2, Math.floor(s)), w = s - i, v = 1 - w, a = S[i], b = S[i + 1];
+    for (const key of ['P', 'Z', 'FZ', 'OP']){ const A = a[key], B = b[key], D = d[key]; for (let k = 0; k < D.length; k++) D[k] = A[k] * v + B[k] * w; }
+    if (R0.fz && d.ICE){ const I = d.ICE, F0 = R0.fz, k2 = Math.max(0, 1 - u * 1.4); for (let k = 0; k < I.length; k++) I[k] = F0[k] * k2; }
+    if (R0.unPop >= 0 && !R0.popped && s >= R0.unPop){ R0.popped = true; Snd.unBurst(); buzz(20); }
+    if (R0.age - (R0.st || 0) > 0.07 && q < 0.97){ R0.st = R0.age; Snd.rwTick(q < 0.5 ? 2 * q : 2 * (1 - q)); }
+    // 裂纹：缝先跟着形状一起收窄（张开的宽度是记下来的），再慢慢淡掉
+    const cz = a.cz * v + b.cz * w, hz = R0.cz0 > 0.02 ? 1 - cz / R0.cz0 : u, heal = Math.min(1, Math.max(R0.heal, 0.5 * hz + 0.5 * u * u));
+    R0.sk += (heal - R0.heal) * 70; R0.heal = heal; let nk = 0; while (R0.sk >= 1 && nk < 3){ R0.sk--; nk++; } if (nk) Snd.unCrack(this.def, nk);
+    if (heal - R0.hd > 0.015 || (heal > 0.995 && R0.hd < 1)){ R0.hd = heal > 0.995 ? 1 : heal; const f = R0.fresh;
+      const X = d.mctx; X.setTransform(1, 0, 0, 1, 0, 0); X.globalCompositeOperation = 'source-over'; X.globalAlpha = 1; X.drawImage(R0.m0, 0, 0); X.globalAlpha = R0.hd; X.drawImage(f.mcv, 0, 0); X.globalAlpha = 1; d.dirtyD = true;
+      if (R0.c0){ const C = d.cctx; C.setTransform(1, 0, 0, 1, 0, 0); C.globalCompositeOperation = 'source-over'; C.clearRect(0, 0, d.ccv.width, d.ccv.height); C.globalAlpha = 1 - R0.hd; C.drawImage(R0.c0, 0, 0); C.globalAlpha = 1; d.dirtyC = true; }
+      if (R0.i0 && f.icv){ const I = d.icv.getContext('2d'); I.setTransform(1, 0, 0, 1, 0, 0); I.globalCompositeOperation = 'source-over'; I.globalAlpha = 1; I.clearRect(0, 0, d.icv.width, d.icv.height); I.drawImage(R0.i0, 0, 0); I.globalAlpha = R0.hd; I.drawImage(f.icv, 0, 0); I.globalAlpha = 1; d.dirtyI = true; } }
+    // 桌上的渣、袋子上的浆印慢慢淡掉
+    const keep = 1 - Math.min(1, Math.max(0, (q - 0.1) / 0.75)), fa = R0.keep > 0.001 ? 1 - keep / R0.keep : 1; R0.keep = keep;
+    if (fa > 0){ for (const n of ['dust', 'crv', 'cov', 'hov']){ const c = this[n]; if (!c) continue; const x2 = c.getContext('2d'); x2.save(); x2.setTransform(1, 0, 0, 1, 0, 0); x2.globalCompositeOperation = 'destination-out'; x2.globalAlpha = Math.min(1, fa); x2.fillRect(0, 0, c.width, c.height); x2.restore(); } this.smDirty = true; }
+    this.shake = 0; this.draw(); this.drawFly(q); this.drawRewindUI(q, u); }
+  drawFly(q){ const x = this.fxx, k = this.R / PX, R0 = this.rw;
+    for (const p of R0.fly){ if (p.done) continue; const e = (q - p.t0) / p.dur;
+      if (e >= 1){ p.done = true; if (R0.age - R0.ltk > 0.03){ Snd.tick(this.def, 0.3); R0.ltk = R0.age; } continue; }
+      if (e <= 0){ this.sprite(p.x0, p.y0, p.s, p.rot, k, 1); continue; }
+      const tx = this.cx + p.ux * this.R, ty = this.sy(p.ux, p.uy), ee = e * e;
+      this.sprite(p.x0 + (tx - p.x0) * ee, p.y0 + (ty - p.y0) * ee - Math.sin(Math.PI * e) * p.h, p.s, p.rot + p.vr * e, k * (1 - 0.3 * e), 1 - Math.pow(e, 4) * 0.6); } }
+  endRewind(){ const R0 = this.rw; if (!R0) return; this.rw = null; Snd.rwStop(); this.load(this.def, R0.fresh);
+    Snd.restore(); buzz([10, 30, 16]); this.sparkle(this.cx, this.cy - this.R * 0.35, 22); this.texts.push({ text: '复原啦！再捏一遍', x: this.cx, y: this.cy - this.R * 1.1, size: 30, life: 1.4 });
+    this.cb.onRewound && this.cb.onRewound(); this.ui(); }
+  drawRewindUI(q, u){ const x = this.fxx, R0 = this.rw, w = this.w, h = this.h, cx = this.cx, R = this.R; x.save(); x.globalAlpha = Math.min(1, R0.age * 5);
+    // 录像带倒带：四周压暗一点、细细的扫描线、几条往上跑的雪花条
+    const g = x.createRadialGradient(cx, this.cy, R * 0.9, cx, this.cy, Math.max(w, h) * 0.8); g.addColorStop(0, 'rgba(10,20,44,0)'); g.addColorStop(1, 'rgba(10,20,44,.4)'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+    x.fillStyle = scanPat(x); x.fillRect(0, 0, w, h);
+    for (let b = 0; b < 2; b++){ const by = (1 - ((R0.age * (0.7 + b * 0.45) + b * 0.47) % 1)) * (h + 60) - 30, bh = 8 + b * 10;
+      x.fillStyle = 'rgba(255,255,255,.06)'; x.fillRect(0, by, w, bh);
+      for (let i = 0; i < 12; i++){ x.fillStyle = `rgba(255,255,255,${(0.12 + Math.random() * 0.3).toFixed(2)})`; x.fillRect(Math.random() * w, by + Math.random() * bh, 6 + Math.random() * 46, 1); } }
+    const left = Math.round(R0.span * (1 - u)), tc = `${String((left / 60) | 0).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`, txt = '倒放  ' + tc, sz = 15, py = Math.max(140, this.cy - R * 1.25);
+    x.font = `800 ${sz}px "Noto Sans SC","Nunito",sans-serif`; const tw = x.measureText(txt).width + 22, pw = tw + 26, ph = sz + 14, px = cx - pw / 2;
+    x.fillStyle = 'rgba(20,24,40,.74)'; x.beginPath(); x.roundRect ? x.roundRect(px, py - ph / 2, pw, ph, ph / 2) : x.rect(px, py - ph / 2, pw, ph); x.fill();
+    x.fillStyle = (R0.age % 0.8) < 0.55 ? '#7fd4ff' : 'rgba(127,212,255,.3)'; for (const o of [0, 9]){ x.beginPath(); x.moveTo(px + 14 + o, py); x.lineTo(px + 23 + o, py - 6); x.lineTo(px + 23 + o, py + 6); x.closePath(); x.fill(); }
+    x.fillStyle = '#fff'; x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillText(txt, px + 13 + 22, py + 1);
+    const by = Math.min(h - 40, this.cy + R * 1.32), bw = Math.min(w * 0.5, 220);
+    x.fillStyle = this.dark ? 'rgba(220,236,255,.22)' : 'rgba(20,20,24,.18)'; x.fillRect(cx - bw / 2, by, bw, 3); x.fillStyle = '#4fb8ff'; x.fillRect(cx - bw / 2 + bw * u, by, bw * (1 - u), 3);
+    x.font = '700 12px "Noto Sans SC",sans-serif'; x.textAlign = 'center'; x.fillStyle = this.dark ? 'rgba(226,240,255,.7)' : 'rgba(29,29,31,.62)'; x.fillText('点一下跳过', cx, by + 18); x.restore(); }
+
+  // ---------- 冰箱冻一下：结一层霜，壳更硬更脆、裂得更响；手指按着的地方霜会化开，留下一片湿亮；刚拿出来还冒冷气 ----------
+  frozen(){ return !!(this.frz || (this.d && (this.d.cold || 0) >= 0.08)); }
+  freeze(){ const d = this.d; if (!d || this.rw || this.frz) return false; if (this.replay) this.endReplay();
+    if (!d.ICE) d.ICE = new Float32Array(2 * V); const TH = d.ITH = new Float32Array(V), M = d.M, Z = d.Z, zm = d.zmax, r = Math.random;
+    // 霜从边上、薄的地方先结，往鼓的地方长过去，带一点随机，像一朵朵冰花
+    for (let k = 0; k < V; k++) if (M[k]) TH[k] = 0.06 + 0.6 * Math.min(1, Z[k] / (zm * 1.3)) + r() * 0.3;
+    this.frz = { t: 0, dur: 1.25, tk: 0 }; this.wasCold = true; d.cold = 1; Snd.init(); Snd.freeze(); buzz([12, 40, 12]);
+    for (let i = 0; i < 8; i++) this.mistPuff(true);
+    this.ui(); return true; }
+  iceTick(dt, F){ const d = this.d, I = d.ICE, M = d.M, P = d.P, fz = this.frz; let s = 0, c = 0; if (!fz) d.cold = Math.max(0, (d.cold || 0) - dt / 90);
+    if (fz){ fz.t += dt; const g = fz.t / fz.dur, TH = d.ITH;
+      for (let k = 0; k < V; k++){ if (!M[k]) continue; const v = Math.min(1, Math.max(0, (g * 1.3 - TH[k]) * 3.5)); if (v > I[2 * k]) I[2 * k] = v; }
+      if (this.t - fz.tk > 0.07){ fz.tk = this.t; Snd.frost(3 + ((Math.random() * 4) | 0)); }
+      if (g >= 1.05){ this.frz = null; this.texts.push({ text: '冻硬了！', x: this.cx, y: this.cy - this.R * 1.05, size: 34, life: 1.2 }); buzz([8, 30, 8]); } }
+    const melt = []; for (const f of F) if (f.contact && f.fx != null) melt.push(f);
+    for (let k = 0; k < V; k++){ if (!M[k]) continue; let a = I[2 * k], w = I[2 * k + 1];
+      if (a > 0){ let m = Math.max(0, a - d.cold * 1.15); for (const f of melt){ const dx = P[2 * k] - f.fx, dy = P[2 * k + 1] - f.fy, q = (dx * dx + dy * dy) / (f.rf * f.rf * 1.7); if (q < 3) m += dt * (0.55 + 0.9 * f.p) * Math.exp(-q * 1.6); }
+        m = Math.min(a, m); a -= m; w = Math.min(1, w + m * 1.6); }
+      if (w > 0) w = Math.max(0, w - dt / 14); I[2 * k] = a; I[2 * k + 1] = w; s += a; c++; }
+    d.iceAvg = c ? s / c : 0;
+    if (this.wasCold && !fz && d.cold < 0.08){ this.wasCold = false; this.ui(); }
+    const mr = (d.cold || 0) * (fz ? 16 : 4); if (mr > 0.3 && Math.random() < dt * mr) this.mistPuff(false); }
+  mistPuff(big){ if (this.mists.length > 50) return; const R = this.R, a = Math.PI * (0.04 + Math.random() * 0.92), r = this.edgeR(Math.cos(a), Math.sin(a)) * R * (0.92 + Math.random() * 0.2);
+    this.mists.push({ x: this.cx + Math.cos(a) * r, y: this.cy + Math.sin(a) * r * FSH * 0.9, vx: Math.cos(a) * (8 + Math.random() * 22) * (big ? 2.4 : 1), vy: (5 + Math.random() * 12) * (big ? 1.6 : 1),
+      r: R * (0.1 + Math.random() * 0.1), g: R * (0.16 + Math.random() * 0.18), life: 0, max: 2 + Math.random() * 2.4, a: big ? 0.3 : 0.2 }); }
+  mistStep(dt){ const M = this.mists; for (let i = M.length - 1; i >= 0; i--){ const m = M[i]; m.life += dt; m.x += m.vx * dt; m.y += m.vy * dt; m.vx *= 1 - Math.min(1, dt * 0.5); m.r += m.g * dt; if (m.life >= m.max) M.splice(i, 1); } }
+  drawMist(x){ const s = mistSprite(); x.save(); for (const m of this.mists){ const p = m.life / m.max, al = m.a * Math.min(1, p * 5) * (1 - p) * (this.dark ? 0.3 : 1); if (al <= 0.005) continue;
+      x.globalAlpha = al; x.drawImage(s, m.x - m.r, m.y - m.r * 0.7, m.r * 2, m.r * 1.4); } x.restore(); }
+
+  stop(){ this.running = false; this.fingers.clear(); if (Snd.c) Snd.squish(0, 1); Snd.rwStop(); }
   keyPress(on){ if (on && !this.fingers.has('key')){ Snd.init(); const a = Math.random() * TAU; this.down('key', this.cx + Math.cos(a) * this.R * 0.35, this.cy + Math.sin(a) * this.R * 0.35); }
     else if (!on) this.fingers.delete('key'); }
   ev0(){ return { touch: 0, snap: 0, rate: 0, crk: 0, c: [0, 0, 0], flash: [], drops: [], peel: 0, embed: 0, burst: 1, seep: 0, ooze: 0, wet: 0, pop: null, cp: [], shat: [], grind: 0, fine: 0, beads: [], sand: 0, foam: 0 }; }
@@ -980,6 +1116,7 @@ class Stage {
       else F.push(f); }
     const ev = this.ev0(); const f0 = F[0]; if (f0 && f0.fx != null) Snd.px = Math.max(-0.7, Math.min(0.7, f0.fx * 0.55));
     Snd.pm = 1 + Math.min(0.3, this.combo * 0.006);
+    if (d.ICE) this.iceTick(dt, F); Snd.ice = d.cold || 0; if (this.mists.length) this.mistStep(dt);
     d.step(dt, F, ev);
     Snd.squish(ev.rate / dt * 0.02, def.mat === 'slime' ? 0.7 : def.mat === 'cloud' ? 0.8 : 1);
     if (ev.touch) Snd.tap();
@@ -996,12 +1133,12 @@ class Stage {
     if (ev.foam){ for (let i = 0; i < Math.min(3, ev.foam); i++) setTimeout(() => Snd.bead('foam', 'pop'), i * 28); buzz(8); }
     if (ev.sand > 0 && F.length){ const q = ev.sand / dt, n2 = Math.min(7, Math.floor(q * 0.09 + Math.random())); if (n2 > 0) Snd.sand(n2, Math.min(1, q * 0.05)); }
     if (d.glit && (ev.c[0] || ev.peel) && this.t - (this.lastShim || 0) > 0.35){ Snd.shimmer(); this.lastShim = this.t; }
-    if (!reduced && ev.c[0]) this.shake = Math.max(this.shake, 3.2);
+    if (!reduced && ev.c[0]) this.shake = Math.max(this.shake, 3.2 + 3 * (d.cold || 0));
     this.juice(dt, ev);
     for (const [id, f] of this.fingers) if (f.gone) this.fingers.delete(id);
     // 爆浆 / 渗出 / 挤馅的声音
     const fl = d.fill;
-    if (ev.pop){ Snd.burst(fl); buzz([40, 20, 70, 30, 40]); if (!reduced) this.shake = 15; this.say('爆浆！', 52);
+    if (ev.pop){ this.lastAct = this.t + 2.5; Snd.burst(fl); buzz([40, 20, 70, 30, 40]); if (!reduced) this.shake = 15; this.say('爆浆！', 52);
       { const X = this.cx + ev.pop.x * this.R, Y = this.sy(ev.pop.x, ev.pop.y); const inBag = this.bagId !== 'none'; this.goo(X, Y, ev.pop.ux, ev.pop.uy, fl ? fl.col : '255,240,200', inBag ? 22 : 46, inBag ? 0.55 : 1); this.ripple(X, Y, this.R * 0.35); this.ripple(X, Y, this.R * 0.6); }
       if (this.bagId !== 'none') this.splat(this.cx + ev.pop.x * this.R, this.sy(ev.pop.x, ev.pop.y), ev.pop.ux, ev.pop.uy); }
     if (ev.seep && this.t - this.lastWet > 0.12){ Snd.seep(); this.lastWet = this.t; }
@@ -1043,7 +1180,8 @@ class Stage {
   // ---------- 爽感：戳碎桌上的碎片、碎屑飞溅、连击、里程碑 ----------
   juice(dt, ev){ const d = this.d, def = this.def, R = this.R; let hits = ev.c[0] + ev.c[1] + ev.c[2] + ev.beads.length + ev.foam;
     // 裂开的地方蹦出几粒碎屑
-    let budget = 40; for (const c of ev.cp){ if (budget <= 0) break; const n = c.lv === 0 ? 7 : c.lv === 1 ? 4 : 2; budget -= n; this.spray(this.cx + c.x * R, this.sy(c.x, c.y), c.col, n, c.lv === 0 ? 1.3 : 1); }
+    const ice = d.cold || 0; let budget = 40; for (const c of ev.cp){ if (budget <= 0) break; const n = c.lv === 0 ? 7 : c.lv === 1 ? 4 : 2, X = this.cx + c.x * R, Y = this.sy(c.x, c.y); budget -= n; this.spray(X, Y, c.col, n, c.lv === 0 ? 1.3 : 1);
+      if (ice > 0.12 && c.lv < 2) this.spray(X, Y, '236,246,255', Math.round(n * ice * 1.2), 1.5); }
     // 点碎粘在面团上的碎皮
     for (const sh of ev.shat){ const X = this.cx + sh.x * R, Y = this.sy(sh.x, sh.y); this.spray(X, Y, sh.col, 8, 1.1); this.ripple(X, Y, sh.r * R * 1.2); Snd.crush(def, Math.max(0.035, sh.r)); buzz(10); hits++; }
     // 桌上的碎片：戳一下碎成几小片，再戳碎成粉；拖着手指过去能一路碾碎
@@ -1236,7 +1374,8 @@ class Stage {
     if (this.dust) x.drawImage(this.dust, 0, 0, this.w, this.h);
     for (const t of this.table) this.sprite(t.x, t.y, t.s, t.rot, k, 1);
     for (const fl of d.flakes){ const [ux, uy] = d.flakePos(fl), lift = Math.min(1, fl.t * 6);
-      this.sprite(this.cx + sx + ux * R, this.sy(ux, uy) + sy - lift * 1.5, fl.s, fl.rot, k * (1 + 0.06 * lift), 1); }
+      this.sprite(this.cx + sx + ux * R, this.sy(ux, uy) + sy - lift * 1.5, fl.s, fl.rot, k * (1 + 0.06 * lift), this.rw ? 1 - this.rw.heal : 1); }
+    if (this.mists.length){ x.globalAlpha = 1; this.drawMist(x); if (dk) x.globalAlpha = 0.3; }
     for (const a of this.absorb){ const e = a.t * a.t, tx = a.f.x, ty = a.f.y; this.sprite(a.x0 + (tx - a.x0) * e, a.y0 + (ty - a.y0) * e, a.s, a.rot + a.t * 2, k * (1 - 0.45 * a.t), 1 - a.t * 0.6); }
     x.globalAlpha = 1;
     for (const f of this.falling){ const e = 1 - Math.pow(1 - f.t, 2), hx = f.x0 + (f.x1 - f.x0) * e, hy = f.y0 + (f.y1 - f.y0) * e - Math.sin(Math.PI * f.t) * f.h;

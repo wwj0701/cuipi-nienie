@@ -258,13 +258,13 @@ function buildShop(){
   const paint = () => grid.querySelectorAll('.card').forEach(c => { if (c.offsetParent) drawThumb(c.querySelector('canvas'), byId[c.dataset.id]); });
   let t = 0, lastW = 0; new ResizeObserver(() => { const w = grid.clientWidth; if (w === lastW) return; lastW = w; clearTimeout(t); t = setTimeout(paint, 80); }).observe(grid);
   const fills = ITEMS.filter(d => d.fill).length, mixes = ITEMS.filter(d => mixOf(d).length).length;
-  $('eyebrow').textContent = `新到会发光的蓝眼泪 · 爆浆恐龙蛋 · 黑巧爆浆球 · 液态玻璃 · ${ITEMS.length} 颗 · ${fills} 颗会爆浆 · ${mixes} 颗有夹心料`;
+  $('eyebrow').textContent = `新玩法：冰箱冻一下、倒放复原 · 新到会发光的蓝眼泪 · 爆浆恐龙蛋 · ${ITEMS.length} 颗 · ${fills} 颗会爆浆 · ${mixes} 颗有夹心料`;
   applyFilter(); }
 
 function applyFilter(){
   $('seg').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === filter));
   $('segNote').textContent = filter === 'all' ? '全都捏哪儿留哪儿、不回弹。芯按店里的叫法分七种：泥感绵密、胶感拉丝、超软蓬松、水感化开、丝滑细腻、麦芽糖黏糊、流心软糯。'
-    : filter === 'nu' ? '这一批新到的：抖音上正火的蓝眼泪夜光捏捏（只装在袋子里卖，点“关灯”它会发光，越捏越亮）、透明得像玻璃的液态玻璃蛋黄、琥珀色焦糖壳的脆皮吐司、海盐黄油小面包；还有照抖音上最火的几条做的：博主吐司椰椰点赞最高的爆浆恐龙蛋，捏捏店豆思思、有点甜捏、桃小里里、O椰耶的招牌（咸蛋黄肉松小贝、草莓奶油蛋糕、桃桃麻薯团、黑巧爆浆球）。每颗爆浆的瞬间会自动放一段慢动作回放。'
+    : filter === 'nu' ? '这一批新到的：抖音上正火的蓝眼泪夜光捏捏（只装在袋子里卖，点“关灯”它会发光，越捏越亮）、透明得像玻璃的液态玻璃蛋黄、琥珀色焦糖壳的脆皮吐司、海盐黄油小面包；还有照抖音上最火的几条做的：博主吐司椰椰点赞最高的爆浆恐龙蛋，捏捏店豆思思、有点甜捏、桃小里里、O椰耶的招牌（咸蛋黄肉松小贝、草莓奶油蛋糕、桃桃麻薯团、黑巧爆浆球）。每颗爆浆的瞬间会自动放一段慢动作回放。新玩法：捏之前点左上角“冻一下”，结一层霜、壳更硬更脆，裂得更响，手指按的地方霜会化；捏完点“倒放复原”，整个过程倒着放，变回完整的一颗再捏一遍。'
     : filter === 'yam' ? '网上最火的那种：紫红的薯皮一捏裂成一大块一大块，橙红的流心从裂缝里鼓出来，一直捏会整根爆浆。'
     : filter === 'idea' ? '不是吃的，但摸起来、听起来都像真东西：一敲就开的晶洞石头、冻着气泡的老冰、透着岩浆的火山石、晒裂的泥块、刷了三十层蜡的黄油脆皮。'
     : filter === 'fill' ? '一直捏，越捏越鼓，壳一破里面的馅“噗”地爆出一大坨。套个袋子捏，馅会糊满袋子。'
@@ -309,13 +309,13 @@ function go(){ const total = cost(); if (!count() || total > S.coins) return; Sn
 
 // ---- 捏捏台 ----
 function openStage(at){ $('stage').hidden = false; document.body.style.overflow = 'hidden'; inbox = null; renderInbox();
-  if (!stage){ stage = new Stage({ gl: $('cvGL'), fx: $('cv') }, { onProgress, onDone, onTouch, onMilestone }); $('nogl').hidden = stage.ok; setGesture(gest, true); setBag(S.bag, true); }
+  if (!stage){ stage = new Stage({ gl: $('cvGL'), fx: $('cv') }, { onProgress, onDone, onTouch, onMilestone, onUi: sideUI, onRewound }); $('nogl').hidden = stage.ok; setGesture(gest, true); setBag(S.bag, true); }
   stage.resize(); coinsUI(); buildTray();
   const i = typeof at === 'number' && S.queue[at] && !S.queue[at].done ? at : S.queue.findIndex(q => !q.done); S.qi = i < 0 ? 0 : i; loadCurrent(); stage.start(); $('cv').focus({ preventScroll: true }); }
 function closeStage(){ if (stage) stage.stop(); $('stage').hidden = true; document.body.style.overflow = '';
   if (!left()){ S.queue = []; S.qi = 0; } save(); renderShop(); }
 function loadCurrent(){ const q = S.queue[S.qi]; if (!q) return closeStage(); const d = byId[q.id];
-  stage.load(d); $('stage').style.setProperty('--tint', d.tint); $('lightBtn').hidden = !d.glow; lightUI(); bagUI();
+  stage.load(d); $('stage').style.setProperty('--tint', d.tint); $('lightBtn').hidden = !d.glow; lightUI(); bagUI(); sideUI();
   $('nowName').textContent = d.name;
   $('nowIdx').innerHTML = `${matTag(d)} · ${coreOf(d).label}${d.fill ? ' · 会爆浆' : ''}${q.gift ? ` · ${esc(q.gift)} 送的` : ''}${q.ch ? ' · 挑战' : ''} · 第 ${S.qi + 1}/${S.queue.length} 颗`;
   const mx = mixOf(d);
@@ -343,6 +343,11 @@ function bagUI(){ const d = stage && stage.def, forced = d && d.bag, id = forced
   $('bagBtn').innerHTML = `<span class="bi">${B.icon}</span>${B.label}${forced ? ' · 原装' : ''}`; $('bagBtn').disabled = !!forced;
   $('bagBtn').title = forced ? '这款只装在袋子里卖，袋子换不了' : ''; if (forced) $('bagPick').hidden = true;
   $('bagPick').querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', b.dataset.b === id)); }
+// 冻一下 / 倒放复原：倒放、慢动作回放的时候先藏起来；冻着的时候不用再冻；捏过才有得倒放
+function sideUI(){ if (!stage) return; const busy = !!(stage.rw || stage.replay); $('stage').classList.toggle('busy', busy);
+  $('frzBtn').hidden = busy || stage.frozen(); $('rwBtn').hidden = busy || !stage.canRewind(); }
+function doRewind(){ if (!stage || !stage.rewind()) return; $('sheet').hidden = true; $('hint').style.opacity = 0; }
+function onRewound(){ const q = S.queue[S.qi]; $('hint').innerHTML = `又是完整的一颗了<small>${q && q.done ? '再捏一遍 · 这一颗重捏不返捏币' : '接着捏，捏酥了照样返捏币'}</small>`; $('hint').style.opacity = 1; }
 // 关灯：夜光款在黑暗里发光，越捏越亮
 function lightUI(){ const on = !!(stage && stage.dark); $('stage').classList.toggle('dark', on); const b = $('lightBtn');
   b.setAttribute('aria-pressed', on); b.textContent = on ? '💡 开灯' : '🌙 关灯'; }
@@ -358,24 +363,26 @@ function onTouch(){ $('hint').style.opacity = 0; $('sheet').hidden = true; }
 function onProgress(pct){ const v = Math.min(1, (1 - pct / 100) / 0.9);
   $('shellPct').textContent = Math.round(v * 100); $('ringArc').setAttribute('stroke-dashoffset', (157.1 * (1 - v)).toFixed(1));
   $('ringArc').setAttribute('stroke', v >= 1 ? '#ff4f7b' : '#1d1d1f'); }
-function onDone(st){ const q = S.queue[S.qi], d = byId[q.id], ch = q.ch, win = !!ch && st.combo > ch.c;
-  // 挑战局是免费的：赢了给 30，输了也给 10；别的照旧返六成
-  const reward = ch ? (win ? 30 : 10) : Math.round(d.price * 0.6);
-  S.coins += reward; q.done = true; S.played++; S.best = Math.max(S.best, st.combo | 0); run.n++; run.coins += reward; lastRun = { d, st }; save(); coinsUI(); markTray();
-  setTimeout(() => Snd.coin(), 350);
+function onDone(st){ const q = S.queue[S.qi], d = byId[q.id], ch = q.ch, win = !!ch && st.combo > ch.c, again = q.done;
+  // 挑战局是免费的：赢了给 30，输了也给 10；别的照旧返六成；倒放复原后再捏一遍的不返
+  const reward = again ? 0 : ch ? (win ? 30 : 10) : Math.round(d.price * 0.6);
+  S.coins += reward; q.done = true; if (!again) S.played++; S.best = Math.max(S.best, st.combo | 0); if (!again){ run.n++; run.coins += reward; } lastRun = { d, st }; save(); coinsUI(); markTray();
+  if (reward) setTimeout(() => Snd.coin(), 350);
   renderSheet(q, d, st, reward); }
 function renderSheet(q, d, st, reward){ const ch = q.ch, win = !!ch && st.combo > ch.c, last = !left(), sh = $('sheet'); sh.hidden = false;
   const thank = S.from && !S.thanked;
   sh.innerHTML = `<h3>${ch ? (win ? `赢了 ${esc(ch.n)}！` : `差一点，没赢 ${esc(ch.n)}`) : last ? '这一篮全捏酥了' : '捏酥了'}</h3>
     ${ch ? `<p class="vs"><span>你<b class="num">×${st.combo}</b></span><i>VS</i><span>${esc(ch.n)}<b class="num">×${ch.c}</b></span></p>` : ''}
     <div class="stats"><span><b>${st.cracks}</b>道裂纹</span><span><b>×${st.combo}</b>最高连击</span><span><b>${st.peels}</b>片掉皮</span>${st.fill ? `<span><b>${st.popped ? '爆了' : '还没'}</b>${st.popped ? st.fill + '浆' : '爆浆'}</span>` : ''}${st.beads ? `<span><b>${st.beads}</b>颗蹦出来</span>` : ''}<span><b>${st.secs}</b>秒</span></div>
-    <div class="reward"><span class="pill num"><i class="coin"></i>+${reward}</span>${last && run.n > 1 ? `<span class="soft">这篮 ${run.n} 颗，共返 ${run.coins}</span>` : ''}
+    <div class="reward">${reward ? `<span class="pill num"><i class="coin"></i>+${reward}</span>` : '<span class="soft">重捏的不返捏币</span>'}${last && run.n > 1 ? `<span class="soft">这篮 ${run.n} 颗，共返 ${run.coins}</span>` : ''}
       <button class="primary" type="button" data-sh="next">${last ? '回店里' : '下一颗'}</button></div>
     ${thank ? `<button class="primary pink wide" type="button" data-sh="thank">给 ${esc(S.from.name)} 回礼 · Ta 能领 40 捏币</button>` : ''}
+    <button class="ghost wide rwbtn" type="button" data-sh="rw">⏪ 倒放复原 · 看它变回完整一颗，再捏一遍</button>
     <div class="share"><button type="button" class="ghost" data-sh="post">晒战绩${shareLeft() ? '<em>+10</em>' : ''}</button><button type="button" class="ghost" data-sh="dare">${ch ? '回敬挑战' : '发起挑战'}</button><button type="button" class="ghost" data-sh="gift">送好友一颗${giftFree() ? '<em>免费</em>' : ''}</button></div>
     ${st.fill && !st.popped ? '<p class="soft">还没爆浆！接着捏，憋足了劲就会爆。</p>' : ''}`;
   sh.onclick = e => { const b = e.target.closest('[data-sh]'); if (!b) return; const k = b.dataset.sh; Snd.init();
     if (k === 'next') next();
+    else if (k === 'rw') doRewind();
     else if (k === 'post' || k === 'dare') postRun(k);
     else if (k === 'thank') sendLink(`谢谢你送的捏币！我捏完第一颗啦，点开领 40 捏币回礼：`, L.thank(), ok => { if (!ok) return; S.thanked = true; save(); b.remove(); });
     else if (k === 'gift'){ const c = giftFree() ? 0 : d.price; if (c > S.coins){ toast(`再送一颗要 ${c} 捏币，不够啦`); return; }
@@ -399,6 +406,8 @@ function start(saved){
   $('coinBtn').addEventListener('click', () => { Snd.init(); Snd.click(); openEarn(); });
   $('backBtn').addEventListener('click', closeStage);
   $('reformBtn').addEventListener('click', () => stage && stage.reform());
+  $('frzBtn').addEventListener('click', () => { if (stage && stage.freeze()){ $('hint').style.opacity = 0; $('sheet').hidden = true; } });
+  $('rwBtn').addEventListener('click', doRewind);
   $('lightBtn').addEventListener('click', () => { if (!stage) return; stage.setDark(!stage.dark); lightUI(); });
   $('skipBtn').addEventListener('click', next);
   // 弹层
