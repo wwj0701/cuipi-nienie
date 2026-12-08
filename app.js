@@ -1,6 +1,7 @@
 // 店铺流程：按手感挑货 → 装篮子 → 开捏（可以套不同的手作袋）→ 捏酥了返捏币
+// 裂变：邀请链接 · 回礼 · 送好友一颗 · 发起挑战 · 晒战绩海报。没有服务器，账都记在这台手机的浏览器里
 (function(){
-const ITEMS = window.CP_ITEMS, { Stage, Snd, drawThumb: drawNow, MAT, GEST, CORE, MAT_CORE, FILL, BAGS } = window.CP;
+const ITEMS = window.CP_ITEMS, { Stage, Snd, drawThumb: drawNow, thumb, MAT, GEST, CORE, MAT_CORE, FILL, BAGS, mixOf, hash } = window.CP;
 const coreOf = d => CORE[d.core || MAT_CORE[d.mat]], fillOf = d => d.fill ? FILL[d.fill.kind] : null;
 // 缩略图要现场渲染，一帧只画一张，免得一打开页面卡住
 const thumbQ = []; let thumbBusy = false;
@@ -20,8 +21,22 @@ const GI = {
 };
 let gest = 'poke';
 const KEY = 'cpnn-v2';
-let S = { coins: 120, basket: {}, queue: [], qi: 0, bag: 'clear' };
-let stage = null, run = { n: 0, coins: 0 }, gift = '', filter = 'all';
+let S = { coins: 120, basket: {}, queue: [], qi: 0, bag: 'clear',
+  me: null, from: null, thanked: false, friends: [], used: [], share: { day: '', n: 0 }, giftDay: '', unlocked: [], played: 0, best: 0 };
+let stage = null, run = { n: 0, coins: 0 }, gift = '', filter = 'all', inbox = null, lastRun = null, pv = null;
+
+// ---- 小工具 ----
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const clip = s => String(s || '').replace(/[<>&"'`\\\s]/g, '').slice(0, 8);
+const rid = n => Array.from({ length: n }, () => '23456789abcdefghijkmnpqrstuvwxyz'[(Math.random() * 32) | 0]).join('');
+const today = () => { const t = new Date(); return `${t.getFullYear()}-${t.getMonth() + 1}-${t.getDate()}`; };
+const shareLeft = () => S.share.day === today() ? Math.max(0, 3 - S.share.n) : 3;
+const giftFree = () => S.giftDay !== today();
+const coarse = () => matchMedia('(pointer:coarse)').matches;
+const locked = d => !!d.lock && !S.unlocked.includes(d.id) && S.friends.length < d.lock.friends;
+let toastT = 0;
+function toast(msg){ const t = $('toast'); t.textContent = msg; t.hidden = false; t.classList.remove('show'); void t.offsetWidth; t.classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(() => { t.classList.remove('show'); setTimeout(() => { t.hidden = true; }, 300); }, 2600); }
 
 function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e){} }
 function clean(){
@@ -29,7 +44,15 @@ function clean(){
   const b = {}; for (const k in S.basket || {}) if (byId[k] && S.basket[k] > 0) b[k] = Math.min(9, S.basket[k] | 0); S.basket = b;
   S.queue = Array.isArray(S.queue) ? S.queue.filter(q => q && byId[q.id]) : []; S.qi = Math.max(0, Math.min(S.qi | 0, S.queue.length - 1));
   if (S.queue.length && S.queue.every(q => q.done)){ S.queue = []; S.qi = 0; }
-  if (!BAGS[S.bag]) S.bag = 'clear'; }
+  if (!BAGS[S.bag]) S.bag = 'clear';
+  if (!S.me || !/^[0-9a-z]{6}$/.test(S.me.id || '')) S.me = { id: rid(6), name: '捏友' + (1000 + ((Math.random() * 9000) | 0)) };
+  S.me.name = clip(S.me.name) || '捏友';
+  if (!S.from || typeof S.from.id !== 'string') S.from = null; else S.from.name = clip(S.from.name) || '好友';
+  S.friends = Array.isArray(S.friends) ? S.friends.filter(f => f && typeof f.id === 'string').map(f => ({ id: f.id, name: clip(f.name) || '好友' })).slice(-60) : [];
+  S.used = Array.isArray(S.used) ? S.used.filter(u => typeof u === 'string').slice(-200) : [];
+  if (!S.share || typeof S.share !== 'object') S.share = { day: '', n: 0 };
+  S.unlocked = Array.isArray(S.unlocked) ? S.unlocked.filter(id => byId[id]) : [];
+  S.played = S.played | 0; S.best = S.best | 0; S.thanked = !!S.thanked; if (typeof S.giftDay !== 'string') S.giftDay = ''; }
 const cost = () => Object.entries(S.basket).reduce((s, [k, n]) => s + byId[k].price * n, 0);
 const count = () => Object.values(S.basket).reduce((s, n) => s + n, 0);
 const left = () => S.queue.filter(q => !q.done).length;
@@ -38,59 +61,219 @@ const matTag = d => `<span class="mtag"><i class="mdot" style="--mc:${MC[d.mat]}
 
 function coinsUI(){ $('coinChip').textContent = S.coins; }
 
+// ---- 裂变链接：邀请 / 回礼 / 送一颗 / 挑战。带个短签名，手改链接里的数字就不认 ----
+const SALT = 'cpnn·捏一下';
+const sig = (...a) => hash(SALT + a.join('.')).toString(36).slice(-5);
+const PUBLIC = 'https://wwj0701.github.io/cuipi-nienie/';
+const BASE = /github\.io$|^localhost$|^127\.0\.0\.1$/.test(location.hostname) ? location.origin + location.pathname : PUBLIC;
+const link = (k, parts) => `${BASE}?${k}=${parts.join('.')}&n=${encodeURIComponent(S.me.name)}`;
+const L = {
+  invite: () => link('i', [S.me.id]),
+  thank: () => link('t', [S.from.id, S.me.id, sig('t', S.from.id, S.me.id)]),
+  gift: id => { const nc = rid(4); return link('g', [id, S.me.id, nc, sig('g', id, S.me.id, nc)]); },
+  dare: (id, c, s) => link('c', [id, S.me.id, c, s, sig('c', id, S.me.id, c, s)])
+};
+// 别人发来的链接：新朋友送 60，记下是谁邀请的；礼物和挑战直接放进待捏
+function readLink(fresh){
+  let q; try { q = new URLSearchParams(location.search); } catch (e){ return; }
+  const key = ['i', 't', 'g', 'c'].find(k => q.has(k)); if (!key) return;
+  try { history.replaceState(null, '', location.pathname + location.hash); } catch (e){}
+  const nm = clip(q.get('n')) || '一位捏友', p = String(q.get(key)).split('.');
+  const welcome = id => { if (!fresh || S.from || !id || id === S.me.id) return false; S.from = { id, name: nm }; S.coins += 60; return true; };
+  const hi = w => w ? '，新朋友先送你 60 捏币' : '';
+  let m = null;
+  if (key === 'i'){ const [id] = p;
+    if (id === S.me.id) m = { t: '这是你自己的邀请链接，发给好友吧。', act: '去邀请', go: 'earn' };
+    else { const w = welcome(id); m = { t: `${nm} 邀请你来捏脆皮${hi(w)}！`, act: '去挑一颗', go: 'shop', coin: w }; } }
+  else if (key === 't'){ const [a, b, s] = p;
+    if (s !== sig('t', a, b)) m = { t: '这条回礼链接不完整，让好友重新发一次吧。' };
+    else if (a === S.me.id){
+      if (S.friends.some(f => f.id === b)) m = { t: `${nm} 的回礼你已经领过啦。`, act: '再邀一位', go: 'earn' };
+      else { const was = ITEMS.filter(locked); S.friends.push({ id: b, name: nm }); S.coins += 40; const opened = was.filter(d => !locked(d));
+        m = { t: `${nm} 来捏过啦，回礼 +40 捏币${opened.length ? `，还解锁了隐藏款「${opened.map(d => d.name).join('」「')}」` : ''}！`, act: opened.length ? '去捏隐藏款' : '再邀一位', go: opened.length ? 'shop' : 'earn', coin: true }; } }
+    else if (b === S.me.id) m = { t: '这是你发出去的回礼链接，要邀请你的那位好友点开才算。' };
+    else { const w = welcome(b); m = w ? { t: `${nm} 邀请你来捏脆皮${hi(w)}！`, act: '去挑一颗', go: 'shop', coin: true }
+                                   : { t: `这是 ${nm} 发来的回礼。要在你当初发邀请的那个浏览器里打开才能领到（换了手机或浏览器就认不出你）。` }; } }
+  else if (key === 'g'){ const [id, from, nc, s] = p, d = byId[id];
+    if (!d || s !== sig('g', id, from, nc)) m = { t: '这份礼物的链接不完整，让好友重新发一次吧。' };
+    else if (from === S.me.id) m = { t: '这是你送出去的礼物，发给好友才能拆。' };
+    else if (S.used.includes('g' + nc)) m = { t: `${nm} 送的「${d.name}」已经拆过啦。` };
+    else { S.used.push('g' + nc); const w = welcome(from); S.queue.push({ id, done: false, gift: nm });
+      m = { t: `${nm} 送你一颗「${d.name}」${hi(w)}！`, act: '现在捏', go: S.queue.length - 1, coin: w }; } }
+  else if (key === 'c'){ const [id, from, c, sec, s] = p, d = byId[id];
+    if (!d || s !== sig('c', id, from, c, sec)) m = { t: '这条挑战链接不完整，让好友重新发一次吧。' };
+    else if (from === S.me.id) m = { t: '这是你发起的挑战，发给好友试试。' };
+    else if (S.used.includes('c' + s)) m = { t: `${nm} 的这个挑战你已经接过了。` };
+    else { S.used.push('c' + s); const w = welcome(from); S.queue.push({ id, done: false, ch: { n: nm, c: c | 0, s: sec | 0 } });
+      m = { t: `${nm} 捏「${d.name}」打出了连击 ×${c | 0}${hi(w)}。你能超过 Ta 吗？`, act: '接受挑战', go: S.queue.length - 1, coin: w }; } }
+  inbox = m; }
+function renderInbox(){ const b = $('inbox'); if (!inbox){ b.hidden = true; return; }
+  b.hidden = false; $('inboxText').textContent = inbox.t; const k = $('inboxBtn'); k.hidden = !inbox.act; k.textContent = inbox.act || ''; }
+function inboxGo(){ const m = inbox; inbox = null; renderInbox(); if (!m) return; Snd.init();
+  if (typeof m.go === 'number') openStage(m.go); else if (m.go === 'earn') openEarn(); else $('seg').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+
+// ---- 分享：能调系统分享就调，不能就复制链接 ----
+function legacyCopy(s){ const t = document.createElement('textarea'); t.value = s; t.setAttribute('readonly', ''); t.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+  document.body.appendChild(t); t.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e){} t.remove(); return ok; }
+function copyText(s){ if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(s).then(() => true, () => legacyCopy(s)); return Promise.resolve(legacyCopy(s)); }
+function sendLink(text, url, done){
+  const copy = () => copyText(`${text}${url}`).then(ok => { if (ok) toast('链接已复制，去微信粘贴发给好友'); else showLink(text + url); done(true); });
+  if (navigator.share && coarse()){ navigator.share({ title: '脆皮捏捏铺', text, url }).then(() => done(true), e => { if (e && e.name === 'AbortError') done(false); else copy(); }); return; }
+  copy(); }
+function showLink(text){ $('linkTa').value = text; openModal('linkM'); setTimeout(() => { try { $('linkTa').select(); } catch (e){} }, 60); }
+
+// ---- 海报：捏完的样子 + 战绩 + 二维码，扫码就能来 ----
+function rr(g, x, y, w, h, r){ g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+// 中文断行：标点不放行首，「（ 不留行尾
+const NO_START = '，。！？、；：」』）”’…', NO_END = '「『（“‘';
+function wrap(g, s, w){ const out = []; let line = '';
+  for (const ch of s){ if (g.measureText(line + ch).width > w && line){
+      if (line.length > 1 && (NO_START.includes(ch) || NO_END.includes(line.slice(-1)))){ out.push(line.slice(0, -1)); line = line.slice(-1) + ch; }
+      else { out.push(line); line = ch; } }
+    else line += ch; }
+  if (line) out.push(line); return out; }
+function poster({ d, st, img, imgs, url, head, sub, tags }){
+  const W = 1080, H = 1440, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  const F = '"Noto Sans SC","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif', NUM = `"Nunito",${F}`, tint = d ? d.tint : '#ffe3ea';
+  const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, tint); bg.addColorStop(1, '#fff4f7'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  rr(g, 48, 48, W - 96, H - 96, 56); g.fillStyle = '#fff'; g.fill();
+  g.textBaseline = 'alphabetic'; g.textAlign = 'left'; g.fillStyle = '#ff4f7b'; g.font = `900 34px ${F}`; g.fillText('脆皮捏捏铺', 104, 134);
+  g.textAlign = 'right'; g.fillStyle = '#6e6e73'; g.font = `500 28px ${F}`; g.fillText(`来自 ${S.me.name}`, W - 104, 134);
+  // 标题自带断行（\n），太长就把字缩小，最多两行
+  g.textAlign = 'left'; g.fillStyle = '#1d1d1f'; let fs = 64, lines;
+  do { g.font = `900 ${fs}px ${F}`; lines = head.split('\n').flatMap(seg => wrap(g, seg, W - 208)); fs -= 4; } while (lines.length > 2 && fs >= 44);
+  lines = lines.slice(0, 2);
+  lines.forEach((l, i) => g.fillText(l, 104, 226 + i * 78));
+  const box = 600, top = 226 + lines.length * 78 - 18 + (lines.length < 2 ? 30 : 0), bx = (W - box) / 2;
+  const glow = g.createRadialGradient(W / 2, top + box / 2, 20, W / 2, top + box / 2, box * 0.5); glow.addColorStop(0, '#ffffff'); glow.addColorStop(1, tint);
+  g.fillStyle = glow; g.beginPath(); g.arc(W / 2, top + box / 2, box * 0.47, 0, Math.PI * 2); g.fill();
+  if (img){ // 边缘柔化：袋子的直边、画面四角都淡出去
+    const t = document.createElement('canvas'); t.width = t.height = box; const tg = t.getContext('2d'); tg.drawImage(img, 0, 0, box, box);
+    const fade = tg.createRadialGradient(box / 2, box / 2, box * 0.4, box / 2, box / 2, box * 0.5); fade.addColorStop(0, '#000'); fade.addColorStop(1, 'rgba(0,0,0,0)');
+    tg.globalCompositeOperation = 'destination-in'; tg.fillStyle = fade; tg.fillRect(0, 0, box, box); g.drawImage(t, bx, top); }
+  else if (imgs) imgs.slice(0, 4).forEach((m, i) => { const s = box * 0.52; g.drawImage(m, bx + (i % 2) * (box - s), top + ((i / 2) | 0) * (box - s), s, s); });
+  const chips = st ? [`${st.cracks} 道裂纹`, `连击 ×${st.combo}`, st.popped && st.fill ? `爆出${st.fill}` : null, st.beads ? `蹦出 ${st.beads} 颗` : null, `${st.secs} 秒`].filter(Boolean) : tags;
+  if (chips && chips.length){
+    g.font = `800 30px ${NUM}`; const pad = 22, gap = 14, ws = chips.map(t => g.measureText(t).width + pad * 2), tw = ws.reduce((a, b) => a + b, 0) + gap * (chips.length - 1);
+    let x = (W - Math.min(tw, W - 160)) / 2; const y = top + box + 26, sc = Math.min(1, (W - 160) / tw);
+    g.save(); g.translate(x, y); g.scale(sc, sc); x = 0;
+    const hi = st ? 1 : 0; chips.forEach((t, i) => { rr(g, x, 0, ws[i], 58, 29); g.fillStyle = i === hi ? '#ff4f7b' : '#f2f2f5'; g.fill(); g.fillStyle = i === hi ? '#fff' : '#1d1d1f'; g.textAlign = 'center'; g.fillText(t, x + ws[i] / 2, 40); x += ws[i] + gap; });
+    g.restore(); }
+  const qs = 236, qy = H - 48 - 64 - qs; window.QR && QR.draw(g, url, 104, qy, qs);
+  g.textAlign = 'left'; g.fillStyle = '#1d1d1f'; g.font = `900 54px ${F}`; g.fillText('扫码来捏', 380, qy + 74);
+  g.fillStyle = '#ff4f7b'; g.font = `800 34px ${F}`; wrap(g, sub, W - 380 - 104).slice(0, 2).forEach((l, i) => g.fillText(l, 380, qy + 132 + i * 44));
+  g.fillStyle = '#6e6e73'; g.font = `500 26px ${F}`; g.fillText('微信里长按识别 · 不用下载', 380, qy + qs - 12);
+  return c; }
+function dataFile(data){ const [h, b] = data.split(','), bin = atob(b), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  return new File([u], '脆皮捏捏.jpg', { type: h.slice(5, h.indexOf(';')) }); }
+function showPoster(cv, url, text, note){
+  const data = cv.toDataURL('image/jpeg', 0.9); pv = { url, text, data };
+  $('pvImg').src = data; $('pvSave').href = data; $('pvNote').textContent = note || '手机上长按图片，可以保存或者直接发给好友';
+  $('pvShare').hidden = !(navigator.share && coarse()); openModal('poster'); }
+function posterShare(){ if (!pv) return; let file = null; try { file = dataFile(pv.data); } catch (e){}
+  const p = file && navigator.canShare && navigator.canShare({ files: [file] }) ? navigator.share({ files: [file], title: '脆皮捏捏铺', text: pv.text + pv.url }) : navigator.share({ title: '脆皮捏捏铺', text: pv.text, url: pv.url });
+  p.catch(e => { if (!e || e.name !== 'AbortError') copyText(pv.text + pv.url).then(ok => ok && toast('链接已复制，去微信粘贴发给好友')); }); }
+function shareBonus(){ if (!shareLeft()) return 0; const n = S.share.day === today() ? S.share.n : 0; S.share = { day: today(), n: n + 1 }; S.coins += 10; save(); coinsUI(); setTimeout(() => Snd.coin(), 200); return 10; }
+function postRun(kind){ if (!lastRun) return; const { d, st } = lastRun, dare = kind === 'dare';
+  const img = stage && stage.snapshot ? stage.snapshot(760) : null, url = dare ? L.dare(d.id, st.combo, st.secs) : L.invite();
+  const head = dare ? `我捏「${d.name}」连击 ×${st.combo}\n你敢来挑战吗？` : `我把「${d.name}」\n捏得酥到掉渣！`;
+  const cv = poster({ d, st, img: img || thumb(d), url, head, sub: dare ? '接受挑战 · 新朋友送 60 捏币' : '新朋友第一次来，送 60 捏币' });
+  const bonus = shareBonus();
+  showPoster(cv, url, dare ? `我捏「${d.name}」打出连击 ×${st.combo}，你来试试能不能超过我：` : `我在脆皮捏捏铺捏碎了一颗「${d.name}」，咔嚓声好上头！点开送你 60 捏币：`,
+    bonus ? `晒图奖励 +10 捏币，今天还能领 ${shareLeft()} 次。手机上长按图片可以保存或发给好友` : ''); }
+function invitePoster(){ const pick = [...ITEMS.filter(d => d.lock), ...ITEMS.filter(d => d.fill && !d.lock).sort(() => Math.random() - 0.5)].slice(0, 4);
+  const cv = poster({ d: null, imgs: pick.map(thumb), url: L.invite(), head: '来捏脆皮！\n按下去，听它咔嚓。', sub: '新朋友第一次来，送 60 捏币',
+    tags: [`${ITEMS.length} 款`, '会爆浆', '珍珠夹心', '闪粉', '珍珠岩'] });
+  showPoster(cv, L.invite(), `${S.me.name} 请你来捏脆皮捏捏，咔嚓一声超解压！第一次来送 60 捏币：`, ''); }
+
+// ---- 弹层 ----
+let lastFocus = null;
+function openModal(id){ lastFocus = document.activeElement; const m = $(id); m.hidden = false; const f = m.querySelector('[data-close]'); f && f.focus({ preventScroll: true }); }
+function closeModal(id){ $(id).hidden = true; lastFocus && lastFocus.focus && lastFocus.focus({ preventScroll: true }); }
+const openModals = () => [...document.querySelectorAll('.modal')].filter(m => !m.hidden);
+
+// ---- 赚捏币面板 ----
+function openEarn(){ renderEarn(); openModal('earn'); }
+function renderEarn(){
+  $('meName').value = S.me.name; $('earnCoins').textContent = S.coins;
+  $('friendNote').innerHTML = S.friends.length ? `已经有 <b>${S.friends.length}</b> 位好友来捏过：${S.friends.slice(-8).map(f => `<span class="chip">${esc(f.name)}</span>`).join('')}`
+    : '还没有好友来捏过。发个链接或者海报到群里试试。';
+  const lk = $('lockList'); lk.innerHTML = ITEMS.filter(d => d.lock).map(d => { const l = locked(d), have = Math.min(S.friends.length, d.lock.friends);
+    return `<div class="lk"><canvas></canvas><div class="lt"><b>${d.name}</b><small>${l ? `邀 ${d.lock.friends} 位好友（${have}/${d.lock.friends}），或者花 ${d.lock.coins} 捏币` : '已解锁，货架上能买'}</small>
+      ${l ? `<span class="bar"><i style="width:${(have / d.lock.friends) * 100}%"></i></span>` : ''}</div>
+      ${l ? `<button type="button" class="ghost" data-buy="${d.id}" ${S.coins < d.lock.coins ? 'disabled' : ''}>${d.lock.coins} 币解锁</button>` : '<span class="okmark" aria-label="已解锁">✓</span>'}</div>`; }).join('');
+  lk.querySelectorAll('canvas').forEach((cv, i) => drawThumb(cv, ITEMS.filter(d => d.lock)[i]));
+  $('shareLeft').textContent = shareLeft(); $('giftNote').textContent = giftFree() ? '今天还能免费送 1 颗。' : '今天的免费名额用过了，再送要花那颗的价钱。'; }
+function buyUnlock(id){ const d = byId[id]; if (!d || !locked(d) || S.coins < d.lock.coins) return;
+  S.coins -= d.lock.coins; S.unlocked.push(id); save(); coinsUI(); renderEarn(); renderShop(); Snd.init(); Snd.coin(); toast(`「${d.name}」解锁了，去货架上找它`); }
+
 // ---- 货架 ----
 function buildShop(){
   const mats = [...new Set(ITEMS.map(d => d.mat))];
-  $('seg').innerHTML = [['all', '全部'], ['fill', '💥 爆浆'], ...mats.map(m => [m, MAT[m].label])].map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${k === filter}">${l}</button>`).join('');
+  $('seg').innerHTML = [['all', '全部'], ['fill', '💥 爆浆'], ['mix', '✨ 夹心料'], ...mats.map(m => [m, MAT[m].label])].map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${k === filter}">${l}</button>`).join('');
   $('seg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; filter = b.dataset.k; applyFilter(); });
   const grid = $('grid');
-  grid.innerHTML = ITEMS.map(d => `<article class="card" data-id="${d.id}" data-mat="${d.mat}" data-fill="${d.fill ? 1 : ''}" style="--tint:${d.tint}">
-    <button class="pick" type="button" aria-label="把一颗${d.name}装进篮子"><canvas></canvas><span class="badge num" hidden></span></button>
+  grid.innerHTML = ITEMS.map(d => { const mx = mixOf(d);
+    return `<article class="card" data-id="${d.id}" data-mat="${d.mat}" data-fill="${d.fill ? 1 : ''}" data-mix="${mx.length ? 1 : ''}" style="--tint:${d.tint}">
+    <button class="pick" type="button" aria-label="把一颗${d.name}装进篮子"><canvas></canvas><span class="badge num" hidden></span>${d.lock ? '<span class="lockcap">🔒 隐藏款</span>' : ''}</button>
     <div class="meta">
       <div class="row1"><h3>${d.name}</h3><span class="price num">${d.price}<small>币</small></span></div>
       <p class="matline"><i class="mdot" style="--mc:${MC[d.mat]}"></i>${MAT[d.mat].label}<span>${MAT[d.mat].feel}</span></p>
-      <p class="tags"><span class="tg">芯 · ${coreOf(d).label}</span>${fillOf(d) ? `<span class="tg boom">爆浆 · ${fillOf(d).label}</span>` : ''}${coreOf(d).string > 0.5 ? '<span class="tg">拉丝</span>' : ''}</p>
+      <p class="tags"><span class="tg">芯 · ${coreOf(d).label}</span>${fillOf(d) ? `<span class="tg boom">爆浆 · ${fillOf(d).label}</span>` : ''}${mx.length ? `<span class="tg mix">内含 · ${mx.map(m => m.label).join('、')}</span>` : ''}${coreOf(d).string > 0.5 ? '<span class="tg">拉丝</span>' : ''}</p>
       <p class="desc">${d.desc}</p>
+      ${d.lock ? `<p class="lockline">邀 ${d.lock.friends} 位好友来捏就解锁，或者花 ${d.lock.coins} 捏币</p>` : ''}
       <div class="row2">
         <div class="meters"><span class="meter">脆 ${bars(d.crisp)}</span><span class="meter">软 ${bars(d.soft)}</span></div>
         <div class="qty"><button type="button" class="sub" aria-label="${d.name}少一颗">−</button><b class="num">0</b><button type="button" class="add" aria-label="${d.name}多一颗">+</button></div>
+        ${d.lock ? '<button type="button" class="unlock">去解锁</button>' : ''}
       </div>
     </div>
-  </article>`).join('');
+  </article>`; }).join('');
   grid.addEventListener('click', e => { const card = e.target.closest('.card'); if (!card) return; const id = card.dataset.id;
+    if (locked(byId[id])){ if (e.target.closest('button')){ Snd.init(); Snd.click(); openEarn(); } return; }
     if (e.target.closest('.sub')) change(id, -1); else if (e.target.closest('.add') || e.target.closest('.pick')) change(id, 1); });
   const paint = () => grid.querySelectorAll('.card').forEach(c => { if (c.offsetParent) drawThumb(c.querySelector('canvas'), byId[c.dataset.id]); });
   let t = 0, lastW = 0; new ResizeObserver(() => { const w = grid.clientWidth; if (w === lastW) return; lastW = w; clearTimeout(t); t = setTimeout(paint, 80); }).observe(grid);
+  const fills = ITEMS.filter(d => d.fill).length, mixes = ITEMS.filter(d => mixOf(d).length).length;
+  $('eyebrow').textContent = `${ITEMS.length} 颗 · ${fills} 颗会爆浆 · ${mixes} 颗塞了夹心料 · ${Object.keys(BAGS).length} 种手作袋`;
   applyFilter(); }
 
 function applyFilter(){
   $('seg').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === filter));
-  $('segNote').textContent = filter === 'all' ? '全都捏哪儿留哪儿、不回弹。芯有六种：超轻粘土綿密、糯米团拉丝、云朵泥蓬松、水感泥软到化开、奶油泥细腻、麦芽糖芯黏糊。' : filter === 'fill' ? '一直捏，越捏越鼓，壳一破里面的馅“噗”地爆出一大坨。套个袋子捏，馅会糊满袋子。' : `${MAT[filter].label}：${MAT[filter].feel}`;
-  $('grid').querySelectorAll('.card').forEach(c => { const show = filter === 'all' || (filter === 'fill' ? !!c.dataset.fill : c.dataset.mat === filter); c.hidden = !show;
+  $('segNote').textContent = filter === 'all' ? '全都捏哪儿留哪儿、不回弹。芯有六种：超轻粘土綿密、糯米团拉丝、云朵泥蓬松、水感泥软到化开、奶油泥细腻、麦芽糖芯黏糊。'
+    : filter === 'fill' ? '一直捏，越捏越鼓，壳一破里面的馅“噗”地爆出一大坨。套个袋子捏，馅会糊满袋子。'
+    : filter === 'mix' ? '面团里塞了料：珍珠、黑糖珍珠、泡沫粒、闪粉、星星亮片、珍珠岩。壳捏开了，珍珠会从裂缝里挤出来蹦到桌上，泡沫粒一捏就噗噗响，珍珠岩越捏越沙。'
+    : `${MAT[filter].label}：${MAT[filter].feel}`;
+  $('grid').querySelectorAll('.card').forEach(c => { const show = filter === 'all' || (filter === 'fill' ? !!c.dataset.fill : filter === 'mix' ? !!c.dataset.mix : c.dataset.mat === filter); c.hidden = !show;
     const cv = c.querySelector('canvas'); if (show && !cv.dataset.p){ cv.dataset.p = 1; drawThumb(cv, byId[c.dataset.id]); } }); }
 
-function change(id, k){ const n = Math.max(0, Math.min(9, (S.basket[id] || 0) + k));
+function change(id, k){ if (k > 0 && locked(byId[id])) return; const n = Math.max(0, Math.min(9, (S.basket[id] || 0) + k));
   if (n) S.basket[id] = n; else delete S.basket[id];
   if (k > 0){ Snd.init(); Snd.add(); } renderShop(); save(); }
 
 function renderShop(){
   if (S.coins < MIN_PRICE && !left() && !count()){ S.coins += 60; gift = '捏币用完了，店里送你 60 捏币。'; save(); }
+  for (const id in S.basket) if (locked(byId[id])) delete S.basket[id];
   coinsUI();
-  document.querySelectorAll('.card').forEach(c => { const n = S.basket[c.dataset.id] || 0; c.classList.toggle('on', n > 0);
+  document.querySelectorAll('.card').forEach(c => { const n = S.basket[c.dataset.id] || 0; c.classList.toggle('on', n > 0); c.classList.toggle('locked', locked(byId[c.dataset.id]));
     const b = c.querySelector('.badge'); b.hidden = !n; b.textContent = n; c.querySelector('.qty b').textContent = n; });
   const n = count(), total = cost(), th = $('thumbs'); th.innerHTML = '';
   Object.entries(S.basket).flatMap(([k, m]) => Array(m).fill(k)).slice(0, 6).forEach(k => { const cv = document.createElement('canvas'); th.appendChild(cv); drawThumb(cv, byId[k]); });
-  $('sum').innerHTML = n ? `<b>${n}</b> 颗 · <b>${total}</b> 捏币${total > S.coins ? `<span class="warn">还差 ${total - S.coins} 捏币，少选几颗</span>` : ''}`
+  $('sum').innerHTML = n ? `<b>${n}</b> 颗 · <b>${total}</b> 捏币${total > S.coins ? `<span class="warn">还差 ${total - S.coins} 捏币，少选几颗，或者点右上角捏币去赚</span>` : ''}`
                          : '篮子还是空的。点卡片装一颗，或者让店员随机配。';
   $('goBtn').disabled = !n || total > S.coins; $('goBtn').textContent = n ? `开捏 ${n} 颗` : '开捏'; $('clearBtn').hidden = !n;
   const r = $('resume');
-  if (left()){ r.hidden = false; $('resumeText').textContent = `上一篮还有 ${left()} 颗没捏完`; $('resumeBtn').hidden = false; }
+  if (inbox && typeof inbox.go === 'number') r.hidden = true;
+  else if (left()){ r.hidden = false; $('resumeText').textContent = `还有 ${left()} 颗没捏完`; $('resumeBtn').hidden = false; }
   else if (gift){ r.hidden = false; $('resumeText').textContent = gift; $('resumeBtn').hidden = true; }
-  else r.hidden = true; }
+  else r.hidden = true;
+  const lockedN = ITEMS.filter(locked), need = lockedN.length ? Math.min(...lockedN.map(d => d.lock.friends)) - S.friends.length : 0;
+  $('inviteText').innerHTML = `<b>邀好友来捏，两个人都有捏币</b>好友第一次来送 Ta 60，Ta 捏完回礼你 40${lockedN.length ? `；再邀 ${need} 位就能解锁隐藏款` : ''}`;
+  renderInbox(); }
 
 // 随机配一袋：尽量每种手感各来一颗
-function randomPick(){ S.basket = {}; let budget = S.coins; const used = new Set();
-  for (let i = 0; i < 5; i++){ let ok = ITEMS.filter(d => d.price <= budget && !used.has(d.mat)); if (!ok.length) ok = ITEMS.filter(d => d.price <= budget); if (!ok.length) break;
+function randomPick(){ S.basket = {}; let budget = S.coins; const used = new Set(), pool = ITEMS.filter(d => !locked(d));
+  for (let i = 0; i < 5; i++){ let ok = pool.filter(d => d.price <= budget && !used.has(d.mat)); if (!ok.length) ok = pool.filter(d => d.price <= budget); if (!ok.length) break;
     const d = ok[(Math.random() * ok.length) | 0]; S.basket[d.id] = (S.basket[d.id] || 0) + 1; budget -= d.price; used.add(d.mat); }
   Snd.init(); Snd.add(); renderShop(); save(); }
 
@@ -99,17 +282,21 @@ function go(){ const total = cost(); if (!count() || total > S.coins) return; Sn
   S.qi = 0; S.basket = {}; run = { n: 0, coins: 0 }; gift = ''; save(); openStage(); }
 
 // ---- 捏捏台 ----
-function openStage(){ $('stage').hidden = false; document.body.style.overflow = 'hidden';
+function openStage(at){ $('stage').hidden = false; document.body.style.overflow = 'hidden'; inbox = null; renderInbox();
   if (!stage){ stage = new Stage({ gl: $('cvGL'), fx: $('cv') }, { onProgress, onDone, onTouch, onMilestone }); $('nogl').hidden = stage.ok; setGesture(gest, true); setBag(S.bag, true); }
   stage.resize(); coinsUI(); buildTray();
-  const i = S.queue.findIndex(q => !q.done); S.qi = i < 0 ? 0 : i; loadCurrent(); stage.start(); $('cv').focus({ preventScroll: true }); }
+  const i = typeof at === 'number' && S.queue[at] && !S.queue[at].done ? at : S.queue.findIndex(q => !q.done); S.qi = i < 0 ? 0 : i; loadCurrent(); stage.start(); $('cv').focus({ preventScroll: true }); }
 function closeStage(){ if (stage) stage.stop(); $('stage').hidden = true; document.body.style.overflow = '';
   if (!left()){ S.queue = []; S.qi = 0; } save(); renderShop(); }
 function loadCurrent(){ const q = S.queue[S.qi]; if (!q) return closeStage(); const d = byId[q.id];
   stage.load(d); $('stage').style.setProperty('--tint', d.tint);
   $('nowName').textContent = d.name;
-  $('nowIdx').innerHTML = `${matTag(d)} · ${coreOf(d).label}${d.fill ? ' · 会爆浆' : ''} · 第 ${S.qi + 1}/${S.queue.length} 颗`;
-  $('hint').innerHTML = d.fill ? `一直捏，捏到爆浆<small>里面是${fillOf(d).label} · 点下面的袋子按钮能换袋子</small>` : `按住，往下压<small>掉到桌上的碎片也能戳碎 · 下面换手势</small>`;
+  $('nowIdx').innerHTML = `${matTag(d)} · ${coreOf(d).label}${d.fill ? ' · 会爆浆' : ''}${q.gift ? ` · ${esc(q.gift)} 送的` : ''}${q.ch ? ' · 挑战' : ''} · 第 ${S.qi + 1}/${S.queue.length} 颗`;
+  const mx = mixOf(d);
+  $('hint').innerHTML = q.ch ? `连击超过 ×${q.ch.c} 就赢 ${esc(q.ch.n)}<small>手别停，一下接一下戳，连击才会涨</small>`
+    : d.fill ? `一直捏，捏到爆浆<small>里面是${fillOf(d).label} · 点下面的袋子按钮能换袋子</small>`
+    : mx.length ? `捏开壳，${mx.map(m => m.label).join('、')}就露出来了<small>换成“揉”使劲揉，珍珠会被挤出来蹦到桌上</small>`
+    : `按住，往下压<small>掉到桌上的碎片也能戳碎 · 下面换手势</small>`;
   $('sheet').hidden = true; $('hint').style.opacity = 1; markTray(); }
 function buildTray(){ const t = $('tray'); t.innerHTML = '';
   S.queue.forEach((q, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'q'; b.setAttribute('aria-label', `换成第${i + 1}颗 ${byId[q.id].name}`);
@@ -138,38 +325,66 @@ function onTouch(){ $('hint').style.opacity = 0; $('sheet').hidden = true; }
 function onProgress(pct){ const v = Math.min(1, (1 - pct / 100) / 0.9);
   $('shellPct').textContent = Math.round(v * 100); $('ringArc').setAttribute('stroke-dashoffset', (157.1 * (1 - v)).toFixed(1));
   $('ringArc').setAttribute('stroke', v >= 1 ? '#ff4f7b' : '#1d1d1f'); }
-function onDone(st){ const q = S.queue[S.qi], d = byId[q.id];
-  const reward = Math.round(d.price * 0.6);
-  S.coins += reward; q.done = true; run.n++; run.coins += reward; save(); coinsUI(); markTray();
+function onDone(st){ const q = S.queue[S.qi], d = byId[q.id], ch = q.ch, win = !!ch && st.combo > ch.c;
+  // 挑战局是免费的：赢了给 30，输了也给 10；别的照旧返六成
+  const reward = ch ? (win ? 30 : 10) : Math.round(d.price * 0.6);
+  S.coins += reward; q.done = true; S.played++; S.best = Math.max(S.best, st.combo | 0); run.n++; run.coins += reward; lastRun = { d, st }; save(); coinsUI(); markTray();
   setTimeout(() => Snd.coin(), 350);
-  const last = !left(), sh = $('sheet'); sh.hidden = false;
-  sh.innerHTML = `<h3>${last ? '这一篮全捏酥了' : '捏酥了'}</h3>
-    <div class="stats"><span><b>${st.cracks}</b>道裂纹</span><span><b>${st.peels}</b>片掉皮</span><span><b>${st.embeds}</b>片揉进去</span>${st.fill ? `<span><b>${st.popped ? '爆了' : '还没'}</b>${st.popped ? st.fill + '浆' : '爆浆'}</span>` : ''}<span><b>${st.secs}</b>秒</span></div>
-    <div class="reward"><span class="pill num"><i class="coin"></i>+${reward}</span>${last ? `<span class="soft">这篮 ${run.n} 颗，共返 ${run.coins}</span>` : ''}
-      <button class="primary" type="button" id="sheetNext">${last ? '回店里' : '下一颗'}</button></div>
-    <p class="soft">${st.fill && !st.popped ? '还没爆浆！接着捏，憋足了劲就会爆。' : '还想捏就接着捏：桌上的碎片一戳就碎，换成“揉”能把碎皮揉进面团里。'}</p>`;
-  $('sheetNext').addEventListener('click', next); }
+  renderSheet(q, d, st, reward); }
+function renderSheet(q, d, st, reward){ const ch = q.ch, win = !!ch && st.combo > ch.c, last = !left(), sh = $('sheet'); sh.hidden = false;
+  const thank = S.from && !S.thanked;
+  sh.innerHTML = `<h3>${ch ? (win ? `赢了 ${esc(ch.n)}！` : `差一点，没赢 ${esc(ch.n)}`) : last ? '这一篮全捏酥了' : '捏酥了'}</h3>
+    ${ch ? `<p class="vs"><span>你<b class="num">×${st.combo}</b></span><i>VS</i><span>${esc(ch.n)}<b class="num">×${ch.c}</b></span></p>` : ''}
+    <div class="stats"><span><b>${st.cracks}</b>道裂纹</span><span><b>×${st.combo}</b>最高连击</span><span><b>${st.peels}</b>片掉皮</span>${st.fill ? `<span><b>${st.popped ? '爆了' : '还没'}</b>${st.popped ? st.fill + '浆' : '爆浆'}</span>` : ''}${st.beads ? `<span><b>${st.beads}</b>颗蹦出来</span>` : ''}<span><b>${st.secs}</b>秒</span></div>
+    <div class="reward"><span class="pill num"><i class="coin"></i>+${reward}</span>${last && run.n > 1 ? `<span class="soft">这篮 ${run.n} 颗，共返 ${run.coins}</span>` : ''}
+      <button class="primary" type="button" data-sh="next">${last ? '回店里' : '下一颗'}</button></div>
+    ${thank ? `<button class="primary pink wide" type="button" data-sh="thank">给 ${esc(S.from.name)} 回礼 · Ta 能领 40 捏币</button>` : ''}
+    <div class="share"><button type="button" class="ghost" data-sh="post">晒战绩${shareLeft() ? '<em>+10</em>' : ''}</button><button type="button" class="ghost" data-sh="dare">${ch ? '回敬挑战' : '发起挑战'}</button><button type="button" class="ghost" data-sh="gift">送好友一颗${giftFree() ? '<em>免费</em>' : ''}</button></div>
+    ${st.fill && !st.popped ? '<p class="soft">还没爆浆！接着捏，憋足了劲就会爆。</p>' : ''}`;
+  sh.onclick = e => { const b = e.target.closest('[data-sh]'); if (!b) return; const k = b.dataset.sh; Snd.init();
+    if (k === 'next') next();
+    else if (k === 'post' || k === 'dare') postRun(k);
+    else if (k === 'thank') sendLink(`谢谢你送的捏币！我捏完第一颗啦，点开领 40 捏币回礼：`, L.thank(), ok => { if (!ok) return; S.thanked = true; save(); b.remove(); });
+    else if (k === 'gift'){ const c = giftFree() ? 0 : d.price; if (c > S.coins){ toast(`再送一颗要 ${c} 捏币，不够啦`); return; }
+      sendLink(`送你一颗「${d.name}」脆皮捏捏，点开就能捏，咔嚓一声超解压：`, L.gift(d.id), ok => { if (!ok) return; S.coins -= c; if (!c) S.giftDay = today(); save(); coinsUI();
+        if (!c) b.innerHTML = '送好友一颗'; if (c) toast(`送出去啦，花了 ${c} 捏币`); }); } }; }
 
 // ---- 绑定 ----
 function start(saved){
-  try { const ls = JSON.parse(localStorage.getItem(KEY) || 'null'); if (ls) Object.assign(S, ls); } catch (e){}
-  if (saved && typeof saved.coins === 'number') Object.assign(S, saved);
-  clean(); buildShop(); renderShop(); buildGest(); setGesture(gest, true); buildBags(); setBag(S.bag, true);
+  let fresh = true;
+  try { const ls = JSON.parse(localStorage.getItem(KEY) || 'null'); if (ls){ Object.assign(S, ls); fresh = false; } } catch (e){}
+  if (saved && typeof saved.coins === 'number'){ Object.assign(S, saved); fresh = false; }
+  clean(); readLink(fresh); save();
+  buildShop(); renderShop(); buildGest(); setGesture(gest, true); buildBags(); setBag(S.bag, true);
+  if (inbox && inbox.coin) setTimeout(() => { const c = $('coinBtn'); c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); }, 300);
   $('goBtn').addEventListener('click', go);
   $('clearBtn').addEventListener('click', () => { S.basket = {}; renderShop(); save(); });
   $('randBtn').addEventListener('click', randomPick);
-  $('resumeBtn').addEventListener('click', openStage);
+  $('resumeBtn').addEventListener('click', () => openStage());
+  $('inboxBtn').addEventListener('click', inboxGo);
+  $('inviteBtn').addEventListener('click', () => { Snd.init(); Snd.click(); openEarn(); });
+  $('coinBtn').addEventListener('click', () => { Snd.init(); Snd.click(); openEarn(); });
   $('backBtn').addEventListener('click', closeStage);
   $('reformBtn').addEventListener('click', () => stage && stage.reform());
   $('skipBtn').addEventListener('click', next);
+  // 弹层
+  document.querySelectorAll('.modal').forEach(m => m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-close]')) closeModal(m.id); }));
+  $('meName').addEventListener('change', e => { const v = clip(e.target.value); if (v){ S.me.name = v; save(); } e.target.value = S.me.name; });
+  $('invPoster').addEventListener('click', () => { closeModal('earn'); invitePoster(); });
+  $('invCopy').addEventListener('click', () => sendLink(`${S.me.name} 请你来捏脆皮捏捏，咔嚓一声超解压！第一次来送 60 捏币：`, L.invite(), () => {}));
+  $('lockList').addEventListener('click', e => { const b = e.target.closest('[data-buy]'); if (b) buyUnlock(b.dataset.buy); });
+  $('pvShare').addEventListener('click', posterShare);
+  $('pvCopy').addEventListener('click', () => pv && copyText(pv.text + pv.url).then(ok => ok ? toast('链接已复制，去微信粘贴发给好友') : showLink(pv.text + pv.url)));
   $('soundBtn').addEventListener('click', e => { Snd.on = !Snd.on; Snd.init(); const b = e.currentTarget;
     b.setAttribute('aria-pressed', Snd.on); b.setAttribute('aria-label', Snd.on ? '关掉声音' : '打开声音'); $('sndWave').style.opacity = Snd.on ? 1 : 0.15; });
-  addEventListener('keydown', e => { if ($('stage').hidden || !stage) return;
+  addEventListener('keydown', e => {
+    if (e.key === 'Escape' && openModals().length){ closeModal(openModals().pop().id); return; }
+    if ($('stage').hidden || !stage || openModals().length) return;
     if (e.code === 'Space' && !e.repeat && !e.target.closest('button')){ e.preventDefault(); stage.keyPress(true); }
     else if (/^[1-5]$/.test(e.key)) setGesture(Object.keys(GEST)[+e.key - 1]);
     else if (e.key === 'Escape') closeStage(); });
   addEventListener('keyup', e => { if (e.code === 'Space' && stage) stage.keyPress(false); });
-  window.claude?.hot?.snapshot?.(() => ({ coins: S.coins, basket: S.basket, queue: S.queue, qi: S.qi, bag: S.bag })); }
+  window.claude?.hot?.snapshot?.(() => S); }
 
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
 })();

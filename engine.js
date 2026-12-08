@@ -3,7 +3,7 @@
 (function(){
 'use strict';
 const TAU = Math.PI * 2, EXT = 1.35, TS = 1024, DS = 1024, CS = 512, N = 60, N1 = N + 1, V = N1 * N1, HH = 2 * EXT / N, HA = HH * HH;
-const PX = TS / (2 * EXT), DPX = DS / (2 * EXT), CPX = CS / (2 * EXT);
+const PX = TS / (2 * EXT), DPX = DS / (2 * EXT), CPX = CS / (2 * EXT), IS = 1024, IPX = IS / (2 * EXT);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function rng(seed){ return function(){ seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
@@ -70,8 +70,47 @@ const FILL = {
   milk:    { label: '炼乳', col: '255,239,196', yld: 0.12, flow: 1.4, gloss: 0.8, shin: 56, sss: 0.4 },
   taro:    { label: '芋泥', col: '196,160,228', yld: 0.55, flow: 0.8, gloss: 0.2, shin: 14, sss: 0.3, bits: ['150,110,190'] },
   peach:   { label: '桃桃酱', col: '255,150,120', yld: 0.18, flow: 1.3, gloss: 0.8, shin: 56, sss: 0.55 },
-  crunch:  { label: '脆脆奶油', col: '250,250,255', yld: 0.58, flow: 0.8, gloss: 0.3, shin: 18, sss: 0.25, bits: ['255,120,150', '120,200,255', '255,214,90', '150,220,140', '190,150,255'], crunch: 1 }
+  crunch:  { label: '脆脆奶油', col: '250,250,255', yld: 0.58, flow: 0.8, gloss: 0.3, shin: 18, sss: 0.25, bits: ['255,120,150', '120,200,255', '255,214,90', '150,220,140', '190,150,255'], crunch: 1 },
+  boba:    { label: '黑糖珍珠奶茶', col: '206,160,112', yld: 0.3, flow: 1.1, gloss: 0.55, shin: 36, sss: 0.4, bits: ['40,22,16', '64,36,24'], pearls: 1 },
+  twinkle: { label: '闪粉奶油', col: '255,238,250', yld: 0.55, flow: 0.85, gloss: 0.35, shin: 20, sss: 0.3, glitter: 1 }
 };
+
+// 芯里拌的料：只有壳裂开、掉皮、揉开的地方才露出来（越捏越能发现里面藏着什么）
+// beads=能从面团里挤出来、滚到桌上的珠子 glitter=一闪一闪 sand=捏着沙沙响、越捏越碎成粉
+const MIX = {
+  pearl:   { label: '珍珠', cols: ['255,252,246', '255,230,238', '244,236,255'], n: 36, r: [0.04, 0.056], beads: 'pearl' },
+  boba:    { label: '黑糖珍珠', cols: ['44,24,18', '66,38,26'], n: 30, r: [0.045, 0.06], beads: 'boba' },
+  foam:    { label: '泡沫粒', cols: ['255,140,170', '120,200,255', '255,214,90', '150,220,140', '190,150,255', '255,255,255'], n: 110, r: [0.022, 0.032], beads: 'foam' },
+  glitter: { label: '闪粉', cols: ['255,214,120', '236,236,246', '255,170,214', '160,214,255'], n: 2400, r: [0.003, 0.0075], glitter: 1 },
+  sequin:  { label: '星星亮片', cols: ['255,214,90', '255,170,214', '170,222,255'], n: 44, r: [0.026, 0.036], glitter: 0.5, star: 1 },
+  perlite: { label: '珍珠岩', cols: ['255,255,255', '240,240,234'], n: 560, r: [0.008, 0.02], sand: 1 }
+};
+const mixOf = def => (def.mix || []).map(m => typeof m === 'string' ? Object.assign({ kind: m }, MIX[m]) : Object.assign({ kind: m.kind }, MIX[m.kind], m)).filter(m => m.label);
+const tint = (rgb, k) => rgb.split(',').map(v => Math.round(k > 0 ? +v + (255 - v) * k : v * (1 + k))).join(',');
+// 一颗珠子：珍珠是珠光、黑糖珍珠是湿亮的、泡沫粒是哑光的
+function paintBead(X, x, y, r, col, kind){ X.save();
+  X.fillStyle = 'rgba(60,40,40,.16)'; X.beginPath(); X.ellipse(x + r * 0.12, y + r * 0.2, r * 1.02, r * 0.96, 0, 0, TAU); X.fill();
+  const g = X.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.05, x, y, r);
+  if (kind === 'foam'){ g.addColorStop(0, `rgb(${tint(col, 0.45)})`); g.addColorStop(0.55, `rgb(${col})`); g.addColorStop(1, `rgb(${tint(col, -0.14)})`); }
+  else if (kind === 'boba'){ g.addColorStop(0, `rgb(${tint(col, 0.35)})`); g.addColorStop(0.5, `rgb(${col})`); g.addColorStop(1, `rgb(${tint(col, -0.4)})`); }
+  else { g.addColorStop(0, '#fff'); g.addColorStop(0.35, `rgb(${col})`); g.addColorStop(0.82, `rgb(${tint(col, -0.1)})`); g.addColorStop(1, `rgb(${tint(col, -0.22)})`); }
+  X.fillStyle = g; X.beginPath(); X.arc(x, y, r, 0, TAU); X.fill();
+  X.fillStyle = kind === 'foam' ? 'rgba(255,255,255,.35)' : 'rgba(255,255,255,.92)'; X.beginPath(); X.ellipse(x - r * 0.36, y - r * 0.4, r * (kind === 'boba' ? 0.26 : 0.2), r * (kind === 'boba' ? 0.16 : 0.13), -0.6, 0, TAU); X.fill();
+  if (kind === 'pearl'){ X.strokeStyle = 'rgba(255,200,230,.35)'; X.lineWidth = Math.max(0.6, r * 0.12); X.beginPath(); X.arc(x, y, r * 0.78, 0.4, 1.9); X.stroke(); }
+  X.restore(); }
+function paintStar(X, x, y, r, col, rot){ X.save(); X.translate(x, y); X.rotate(rot); X.beginPath();
+  for (let i = 0; i < 10; i++){ const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.45 : r; i ? X.lineTo(Math.cos(a) * q, Math.sin(a) * q) : X.moveTo(Math.cos(a) * q, Math.sin(a) * q); } X.closePath();
+  const g = X.createLinearGradient(-r, -r, r, r); g.addColorStop(0, `rgb(${tint(col, 0.6)})`); g.addColorStop(0.5, `rgb(${col})`); g.addColorStop(1, `rgb(${tint(col, -0.25)})`);
+  X.fillStyle = g; X.fill(); X.strokeStyle = 'rgba(255,255,255,.7)'; X.lineWidth = Math.max(0.6, r * 0.08); X.stroke(); X.restore(); }
+function paintGranule(X, x, y, r, col){ X.save(); X.translate(x, y); X.rotate(Math.random() * TAU); X.beginPath(); const n = 5 + ((Math.random() * 3) | 0);
+  for (let i = 0; i < n; i++){ const a = i / n * TAU, q = r * (0.6 + Math.random() * 0.5); i ? X.lineTo(Math.cos(a) * q, Math.sin(a) * q) : X.moveTo(Math.cos(a) * q, Math.sin(a) * q); } X.closePath();
+  X.fillStyle = 'rgba(70,60,60,.14)'; X.save(); X.translate(r * 0.15, r * 0.2); X.fill(); X.restore();
+  const g = X.createLinearGradient(-r, -r, r, r); g.addColorStop(0, `rgba(${col},1)`); g.addColorStop(1, `rgba(${tint(col, -0.12)},.95)`); X.fillStyle = g; X.fill(); X.restore(); }
+// 珠子掉到桌上用的小图（按 PX 比例画，和碎皮一样能缩放）
+const beadCache = new Map();
+function beadSprite(kind, col, r){ const key = kind + col + Math.round(r * 200); let s = beadCache.get(key); if (s) return s;
+  const rp = r * PX, pad = 4, w = Math.ceil(rp * 2.4) + pad * 2, cv = document.createElement('canvas'); cv.width = cv.height = w; paintBead(cv.getContext('2d'), w / 2, w / 2, rp, col, kind);
+  s = { cv, clean: cv, w, h: w, cx: w / 2, cy: w / 2, r, mx: 0, my: 0, poly: null, col, bead: kind }; beadCache.set(key, s); return s; }
 
 // 手作袋：套着袋子捏，声音和样子都不一样；爆出来的馅会糊在袋子内壁上
 const BAGS = {
@@ -170,7 +209,7 @@ class Dough {
       this.mcv = document.createElement('canvas'); this.mcv.width = this.mcv.height = DS; const X = this.mctx = this.mcv.getContext('2d'); X.fillStyle = '#000'; X.fillRect(0, 0, DS, DS);
       X.globalCompositeOperation = 'lighter'; const gt = grainTex(), gs = 512; for (let y = 0; y < DS; y += gs) for (let x = 0; x < DS; x += gs) X.drawImage(gt, x, y, gs, gs); X.globalCompositeOperation = 'source-over';
       this.ccv = document.createElement('canvas'); this.ccv.width = this.ccv.height = CS; this.cctx = this.ccv.getContext('2d'); this.dirtyD = this.dirtyC = true;
-      this.dcol = def.dough || '252,249,242'; this.kneaded = 0; }
+      this.dcol = def.dough || '252,249,242'; this.kneaded = 0; this.buildMix(); }
     if (this.fill){ this.fillLeft = this.vol0 * (this.fill.amount || 0.11); this.need = this.fill.need || 1; } }
   grad(k, Z){ const M = this.M, i = k % N1, j = (k / N1) | 0, zl = i > 0 && M[k - 1] ? Z[k - 1] : 0, zr = i < N && M[k + 1] ? Z[k + 1] : 0,
       zu = j > 0 && M[k - N1] ? Z[k - N1] : 0, zd = j < N && M[k + N1] ? Z[k + N1] : 0, gx = (zr - zl) / (2 * HH), gy = (zd - zu) / (2 * HH); return gx * gx + gy * gy; }
@@ -180,7 +219,7 @@ class Dough {
       const ex = (P[2 * kx] - P[2 * k]) * sx, ey = (P[2 * kx + 1] - P[2 * k + 1]) * sx, fx = (P[2 * ky] - P[2 * k]) * sy, fy = (P[2 * ky + 1] - P[2 * k + 1]) * sy;
       J[k] = (ex * fy - ey * fx) / HA; } }
 
-  step(dt, F, ev){ const m = this.m, P = this.P, Z = this.Z, M = this.M;
+  step(dt, F, ev){ const m = this.m, P = this.P, Z = this.Z, M = this.M; this.clock = (this.clock || 0) + dt;
     if (this.reform > 0){ this.reform -= dt; const a = Math.min(1, dt * 8), P0 = this.P0, Z0 = this.Z0;
       for (let k = 0; k < V; k++){ P[2 * k] += (P0[2 * k] - P[2 * k]) * a; P[2 * k + 1] += (P0[2 * k + 1] - P[2 * k + 1]) * a; Z[k] += (Z0[k] - Z[k]) * a; } }
     // 1. 手指（面团是塑性的：被按下去、被带走的部分不会自己回来）
@@ -284,6 +323,20 @@ class Dough {
         cs += CR[k] * cd * w; ws += w; if (cd > 0.1 && CR[k] > 0){ const before = CR[k]; CR[k] = Math.max(0, CR[k] - wear * w * cd);
           if ((before > 0.66 && CR[k] <= 0.66) || (before > 0.33 && CR[k] <= 0.33)){ this.microCrack(k); ev.grind++; } } }
       const crunch = ws ? cs / ws : 0; ev.crk += work * crunch * 1.3; ev.fine = Math.max(ev.fine, crunch); }
+    // 珠子：捏到露出来的地方，会从面团里“啵”地挤出来滚到桌上；泡沫粒被按到会“咔”地压扁
+    if (this.beads && f.contact){ const CD = this.CD, PE = this.PE, OP = this.OP, Z0 = this.Z0, now = this.clock || 0;
+      for (const b of this.beads){ if (b.out) continue; const k = b.k, bx = P[2 * k] + b.ox, by = P[2 * k + 1] + b.oy, d = Math.hypot(bx - f.fx, by - f.fy); if (d > rf * 1.15) continue;
+        let ex = Math.max(PE[k], Math.min(1, CD[k] * 1.4) * Math.min(1, 0.3 + OP[k] * 2)); if (g.knead) ex = Math.max(ex, 0.7);
+        if (b.kind === 'foam' && !b.popped && f.p > 0.4 && ex > 0.15 && Math.random() < dt * 8 * (0.3 + ex)){ b.popped = true; this.squashBead(b); ev.foam++; continue; }
+        const sq = Math.max(0, 1 - Z[k] / Math.max(1e-4, Z0[k]));
+        if (ex > 0.3 && (sq > 0.18 || g.knead) && f.p > 0.45 && now - (this.lastOut ?? -9) > 0.08 && Math.random() < dt * (b.kind === 'foam' ? 1.6 : 3.5) * (0.5 + sq + (g.knead ? 0.5 : 0))){
+          b.out = true; this.lastOut = now; this.eraseBead(b); ev.beads.push({ x: bx, y: by, r: b.r, col: b.col, kind: b.kind }); } } }
+    // 珍珠岩：捏着沙沙响；同一块越捏越碎，碎成粉就不响了
+    if (this.SB && f.contact){ const SB = this.SB, w0 = (mv * 1.4 + removed * 0.008 + dt * f.p * 0.22) * (g.knead ? 1.5 : 1); let sd = 0;
+      for (let q = 0; q < n; q++){ const k = list[q]; if (SB[k] <= 0) continue; const d = Math.hypot(P[2 * k] - f.fx, P[2 * k + 1] - f.fy); if (d > rf * 1.2) continue;
+        const w = 1 - d / (rf * 1.2), before = SB[k], a = Math.min(before, w0 * w); SB[k] = before - a; sd += a * (0.3 + before);
+        if ((before > 0.6 && SB[k] <= 0.6) || (before > 0.25 && SB[k] <= 0.25)) this.crushSand(k, SB[k]); }
+      ev.sand += sd; }
     if (this.fill && f.contact && best >= 0) this.squeezeFill(f, dt, ev, removed, n, best); }
 
   // 憋劲：越捏里面越鼓，快到了会从裂缝里渗出一点点，够了就“噗”地爆出一大坨；爆过以后再挤还会一股股冒出来
@@ -296,7 +349,8 @@ class Dough {
       if (pr >= 1 && f.p > 0.4) this.pop(f, ev); return; }
     if (this.fillLeft <= 0 || f.p < 0.3) return; // 爆过之后：继续挤，馅从手指旁边一股股冒出来
     const mv = Math.hypot(f.dvx, f.dvy), v = Math.min(this.fillLeft, dt * f.p * (0.035 + mv * 0.6 + removed * 0.4) * this.vol0);
-    if (v <= 0) return; const a = Math.random() * TAU; this.blob(f.fx + Math.cos(a) * rf * 1.25, f.fy + Math.sin(a) * rf * 1.25, 0.05 + Math.random() * 0.03, v); this.fillLeft -= v; ev.ooze += v; }
+    if (v <= 0) return; const a = Math.random() * TAU; this.blob(f.fx + Math.cos(a) * rf * 1.25, f.fy + Math.sin(a) * rf * 1.25, 0.05 + Math.random() * 0.03, v); this.fillLeft -= v; ev.ooze += v;
+    if (this.fill.pearls && Math.random() < dt * 3) ev.beads.push({ x: f.fx + Math.cos(a) * rf * 1.3, y: f.fy + Math.sin(a) * rf * 1.3, r: 0.045 + Math.random() * 0.012, col: this.fill.bits[0], kind: 'boba' }); }
   // 在 (x,y) 附近堆一坨馅（体积 v，半径 r 的高斯形）
   blob(x, y, r, v){ const P = this.P, FZ = this.FZ, bar = this.bar, r2 = r * r * 4; let sw = 0; const L = this.list2 || (this.list2 = new Int32Array(V)), W = this.w2 || (this.w2 = new Float32Array(V)); let n = 0;
     for (let k = 0; k < V; k++){ if (bar && bar[k]) continue; const dx = P[2 * k] - x, dy = P[2 * k + 1] - y, d2 = dx * dx + dy * dy; if (d2 > r2) continue; const w = Math.exp(-d2 / (r * r)); L[n] = k; W[n++] = w; sw += w; }
@@ -311,6 +365,7 @@ class Dough {
     { let bk = -1, bd = 1e9; const Z = this.Z; for (let k = 0; k < V; k++){ if (!M[k] || Z[k] < this.zmax * 0.4) continue; const d2 = (P[2 * k] - bx) ** 2 + (P[2 * k + 1] - by) ** 2; if (d2 < bd){ bd = d2; bk = k; } }
       if (bk >= 0){ bx = P[2 * bk]; by = P[2 * bk + 1]; } }
     this.popped = 1; this.emit = { x: bx, y: by, ux, uy, t: 0, dur: 0.8, total: this.fillLeft * 0.7, out: 0 };
+    if (this.fill.pearls) for (let i = 0; i < 8; i++){ const a = Math.random() * TAU, q = Math.random() * 0.08; ev.beads.push({ x: bx + Math.cos(a) * q, y: by + Math.sin(a) * q, r: 0.042 + Math.random() * 0.016, col: this.fill.bits[(Math.random() * 2) | 0], kind: 'boba' }); }
     ev.pop = { x: bx, y: by, ux, uy }; ev.burst = Math.max(ev.burst, 4);
     // 爆开的地方壳全碎、翘起来
     if (this.cells) for (const cl of this.cells){ const d = Math.hypot(this.P[2 * cl.k] - bx, this.P[2 * cl.k + 1] - by); if (d < 0.45) this.ST[cl.k] = Math.max(this.ST[cl.k], cl.th + cl.pth + 0.2 * (1 - d / 0.45)); } }
@@ -349,6 +404,41 @@ class Dough {
     const sj = 1 / Math.sqrt(Math.max(0.25, this.J[k])); let ox = (wx - P[2 * k]) * sj, oy = (wy - P[2 * k + 1]) * sj; const ol = Math.hypot(ox, oy);
     if (ol > HH){ ox *= HH / ol; oy *= HH / ol; } return [P0[2 * k] + ox, P0[2 * k + 1] + oy, sj]; }
   // 揉面：面团一块块翻上来盖住壳，壳被揉成越来越小的渣嵌在面团里（都是清楚的小块，不是糊成一片）
+  // 拌在芯里的料：画在一张跟着面团一起动的图上，只在露出面团的地方显示；珠子另外记住位置，捏到了能挤出来
+  buildMix(){ const mix = mixOf(this.def); this.beads = null; this.glit = 0; this.mixCols = null; if (!mix.length) return;
+    const def = this.def, cv = this.icv = document.createElement('canvas'); cv.width = cv.height = IS;
+    const X = cv.getContext('2d'), o = IS / 2, r = rng(hash(def.id + 'mix') ^ ((Math.random() * 1e9) | 0)), hole = def.hole;
+    const ok = (x, y, m) => def.inside(x, y) && def.inside(x + m, y) && def.inside(x - m, y) && def.inside(x, y + m) && def.inside(x, y - m) && !(hole && Math.hypot(x - hole[0], y - hole[1]) < hole[2] + m);
+    const beads = []; this.mixCols = [];
+    mix.sort((a, b) => a.r[1] - b.r[1]); // 细粉先画在下面，珠子最后画在上面
+    for (const m of mix){ const placed = []; if (!m.beads) this.mixCols.push(...m.cols); if (m.glitter) this.glit = Math.max(this.glit, m.glitter);
+      for (let i = 0, tries = 0; i < m.n && tries < m.n * 12; tries++){ const x = (r() * 2 - 1) * 1.25, y = (r() * 2 - 1) * 1.25, rad = m.r[0] + r() * (m.r[1] - m.r[0]);
+        if (!ok(x, y, rad * 1.2)) continue; if (m.beads && placed.some(q => Math.hypot(q[0] - x, q[1] - y) < q[2] + rad + 0.012)) continue; i++;
+        const col = m.cols[(r() * m.cols.length) | 0], X0 = o + x * IPX, Y0 = o + y * IPX, rp = rad * IPX;
+        if (m.beads){ placed.push([x, y, rad]); paintBead(X, X0, Y0, rp, col, m.beads); beads.push(this.beadAt(x, y, rad, col, m.beads)); }
+        else if (m.star) paintStar(X, X0, Y0, rp, col, r() * TAU);
+        else if (m.sand) paintGranule(X, X0, Y0, rp, col);
+        else { X.fillStyle = `rgba(${col},.95)`; X.beginPath(); X.arc(X0, Y0, Math.max(0.8, rp), 0, TAU); X.fill(); } }
+      if (m.sand && !this.SB){ this.SB = new Float32Array(V); for (let k = 0; k < V; k++) this.SB[k] = this.M[k] ? 1 : 0; } }
+    if (!this.mixCols.length) this.mixCols = null; this.beads = beads.length ? beads : null; this.dirtyI = true; }
+  beadAt(x, y, rad, col, kind){ const i = Math.max(0, Math.min(N, Math.round((x + EXT) / HH))), j = Math.max(0, Math.min(N, Math.round((y + EXT) / HH))); let k = j * N1 + i;
+    if (!this.M[k]){ let bd = 9; for (let q = 0; q < V; q++) if (this.M[q]){ const d = Math.hypot(this.P0[2 * q] - x, this.P0[2 * q + 1] - y); if (d < bd){ bd = d; k = q; } } }
+    return { x, y, r: rad, col, kind, k, ox: x - this.P0[2 * k], oy: y - this.P0[2 * k + 1], out: false, popped: false }; }
+  beadPx(b){ return [IS / 2 + b.x * IPX, IS / 2 + b.y * IPX, b.r * IPX]; }
+  // 珠子被挤走：原地留一个小窝
+  eraseBead(b){ const X = this.icv.getContext('2d'), [x, y, rp] = this.beadPx(b);
+    X.save(); X.globalCompositeOperation = 'destination-out'; X.beginPath(); X.arc(x + rp * 0.06, y + rp * 0.1, rp * 1.16, 0, TAU); X.fill(); X.restore();
+    const g = X.createRadialGradient(x - rp * 0.2, y - rp * 0.25, rp * 0.2, x, y, rp * 0.95); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.7, 'rgba(60,40,40,.06)'); g.addColorStop(1, 'rgba(60,40,40,.18)');
+    X.fillStyle = g; X.beginPath(); X.arc(x, y, rp * 0.95, 0, TAU); X.fill(); this.dirtyI = true; }
+  // 泡沫粒被按扁：变成扁扁的一片，带一道折痕
+  squashBead(b){ const X = this.icv.getContext('2d'), [x, y, rp] = this.beadPx(b); X.save(); X.translate(x, y); X.rotate(Math.random() * TAU); X.scale(1.32, 0.78);
+    X.fillStyle = `rgb(${tint(b.col, 0.22)})`; X.beginPath(); X.arc(0, 0, rp, 0, TAU); X.fill();
+    X.strokeStyle = `rgba(${tint(b.col, -0.3)},.6)`; X.lineWidth = Math.max(0.7, rp * 0.14); X.beginPath(); X.moveTo(-rp * 0.6, 0); X.lineTo(rp * 0.1, -rp * 0.22); X.lineTo(rp * 0.62, rp * 0.15); X.stroke(); X.restore(); this.dirtyI = true; }
+  // 珍珠岩被碾碎：颗粒变淡，换成一层白粉
+  crushSand(k, left){ const X = this.icv.getContext('2d'), x = IS / 2 + this.P0[2 * k] * IPX, y = IS / 2 + this.P0[2 * k + 1] * IPX, rr = HH * IPX * 0.75;
+    X.save(); X.globalCompositeOperation = 'destination-out'; X.globalAlpha = left < 0.3 ? 0.75 : 0.45; X.beginPath(); X.arc(x, y, rr, 0, TAU); X.fill(); X.restore();
+    X.fillStyle = 'rgba(255,255,255,.85)'; for (let i = 0; i < 26; i++){ const a = Math.random() * TAU, q = Math.sqrt(Math.random()) * rr; X.fillRect(x + Math.cos(a) * q, y + Math.sin(a) * q, 0.8 + Math.random() * 1.3, 0.8 + Math.random() * 1.3); }
+    this.dirtyI = true; }
   kneadPaint(f, k, mv, dvx, dvy){ if (!this.cctx) return;
     const [mx, my, sj] = this.matAt(f.fx, f.fy, k), ux = CS / 2 + mx * CPX, uy = CS / 2 + my * CPX, rr = f.rf * sj * CPX, ang = Math.atan2(dvy, dvx);
     const sr = x => Math.floor(x) + (Math.random() < x % 1 ? 1 : 0), nd = sr(mv * 70), nc = sr(mv * 190);
@@ -358,7 +448,7 @@ class Dough {
     for (let i = 0; i < n; i++){ const t = Math.random() * TAU, q = Math.sqrt(Math.random()) * rr, v = 1 + (Math.random() - 0.5) * 0.06; let r = dc[0] * v, g = dc[1] * v, b = dc[2] * v;
       if (Math.random() < 0.25){ const px = Math.round(TS / 2 + (mx + (Math.random() - 0.5) * sw) * PX), py = Math.round(TS / 2 + (my + (Math.random() - 0.5) * sw) * PX);
         if (px >= 0 && py >= 0 && px < TS && py < TS){ const o = (py * TS + px) * 4; if (B[o + 3] > 160){ r += (B[o] - r) * 0.14; g += (B[o + 1] - g) * 0.14; b += (B[o + 2] - b) * 0.14; } } }
-      fleck(X, ux + Math.cos(t) * q, uy + Math.sin(t) * q, 1.6 + Math.random() * Math.random() * 5, Math.random() * TAU, 1 + Math.random() * 0.5, `rgb(${r | 0},${g | 0},${b | 0})`, 6 + ((Math.random() * 3) | 0)); } }
+      fleck(X, ux + Math.cos(t) * q, uy + Math.sin(t) * q, 1.6 + Math.random() * Math.random() * 5, Math.random() * TAU, 1 + Math.random() * 0.5, this.mixCols && Math.random() < 0.22 ? `rgb(${this.mixCols[(Math.random() * this.mixCols.length) | 0]})` : `rgb(${r | 0},${g | 0},${b | 0})`, 6 + ((Math.random() * 3) | 0)); } }
   // 壳的渣：颜色从旁边更大一圈里取，揉着揉着不同颜色就混到一起了
   crumbs(ux, uy, rr, n, mx, my, sw, ang, el){ const X = this.cctx, B = bodyData(this.def);
     for (let i = 0; i < n; i++){ const px = Math.round(TS / 2 + (mx + (Math.random() - 0.5) * sw) * PX), py = Math.round(TS / 2 + (my + (Math.random() - 0.5) * sw) * PX);
@@ -429,7 +519,9 @@ class Dough {
 const VS = 'attribute vec2 aP;attribute vec2 aT;attribute vec3 aN;attribute float aA;attribute float aS;attribute float aF;uniform vec2 uR;uniform vec2 uO;' +
   'varying vec2 vT;varying vec3 vN;varying float vA;varying float vS;varying float vF;' +
   'void main(){vec2 c=(aP+uO)/uR*2.0-1.0;gl_Position=vec4(c.x,-c.y,0.0,1.0);vT=aT;vN=aN;vA=aA;vS=aS;vF=aF;}';
-const FS = 'precision mediump float;uniform sampler2D uB;uniform sampler2D uD;uniform sampler2D uC;uniform sampler2D uX;uniform float uM;uniform float uBias;uniform float uSh;' +
+const FS = '#ifdef GL_FRAGMENT_PRECISION_HIGH\n#define HP highp\n#else\n#define HP mediump\n#endif\n' +
+  'precision mediump float;uniform sampler2D uB;uniform sampler2D uD;uniform sampler2D uC;uniform sampler2D uX;uniform sampler2D uI;uniform vec4 uMx;uniform float uM;uniform float uBias;uniform float uSh;' +
+  'HP float hs(HP vec2 p){HP vec3 q=fract(vec3(p.xyx)*0.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}' +
   'uniform float uG;uniform float uS;uniform vec3 uDo;uniform vec4 uK;uniform vec3 uFc;uniform vec4 uFk;varying vec2 vT;varying vec3 vN;varying float vA;varying float vS;varying float vF;' +
   'void main(){float fa=smoothstep(0.002,0.022,vF);if(uM>0.5){float a=max(texture2D(uB,vT,uBias).a,fa*0.9);gl_FragColor=vec4(0.0,0.0,0.0,a*uSh);return;}' +
   'vec4 b=texture2D(uB,vT);vec4 m=texture2D(uD,vT);vec4 cr=texture2D(uC,vT);float al=max(b.a,fa);if(al<0.002)discard;vec3 bc=b.rgb/max(b.a,0.002);' +
@@ -438,7 +530,8 @@ const FS = 'precision mediump float;uniform sampler2D uB;uniform sampler2D uD;un
   'float lo=max(t0-0.12,0.03);float lip=smoothstep(lo,max(t0,lo+0.02),m.r)*(1.0-gap);float rim=smoothstep(max(t0-0.34,0.02),lo,m.r)*(1.0-lip)*(1.0-gap);' +
   'float bare=max(gap,m.g);float sink=gap*(1.0-smoothstep(t0+0.03,t0+0.05+0.3*w,m.r))*(0.3+0.7*min(1.0,vS*2.0))+m.g*smoothstep(0.04,0.33,m.r)*(1.0-gap)*0.25;' +
   'vec3 dough=uDo;vec3 shell=bc*(1.0-0.08*rim*(1.0-m.g));shell=mix(shell,shell*0.45+dough*0.55,lip*0.65*(1.0-m.g));' +
-  'vec3 base=mix(shell,dough,bare);base=base*(1.0-cr.a)+cr.rgb;float soft=max(bare,cr.a);' +
+  // 芯里拌的料（珍珠、闪粉、珍珠岩……）：只在露出面团的地方看得见
+  'vec3 base=mix(shell,dough,bare);vec4 ic=texture2D(uI,vT)*uMx.w;base=base*(1.0-ic.a*bare)+ic.rgb*bare;base=base*(1.0-cr.a)+cr.rgb;float soft=max(bare,cr.a);' +
   'base*=1.0+(m.b-0.5)*0.75*uK.w*soft;' +
   'vec3 n=normalize(vN);vec3 L=normalize(vec3(-0.42,-0.62,0.66));float nl=dot(n,L);vec3 h=normalize(L+vec3(0.0,0.0,1.0));float nh=max(dot(n,h),0.0);float gz=1.0-n.z;' +
   // 都是软东西：包裹式的柔光、暗部不发灰；壳是哑光的蜡/糖壳，只有一层很宽很淡的光；面团按芯的种类透光、发绒
@@ -447,15 +540,22 @@ const FS = 'precision mediump float;uniform sampler2D uB;uniform sampler2D uD;un
   'vec3 litD=base*(0.83+0.2*dw)*sss*(1.0-(1.0-vA)*0.45)+uK.y*gz*gz*1.4;' +
   'vec3 col=mix(litS,litD,soft)*(1.0-0.1*sink*(1.0-cr.a));' +
   'col+=pow(nh,9.0)*uG*0.16*(1.0-soft)+(pow(nh,28.0)*uK.x*0.5+pow(nh,3.0)*0.025)*soft;' +
+  // 闪粉：一粒粒的闪点，面一动（法线变了）就换一批亮，自己也会慢慢闪
+  'if(uMx.x>0.0){HP vec2 gc=floor(vT*260.0);float gh=hs(gc);float tw=fract(gh*7.31+n.x*2.1+n.y*2.9+uMx.z*(0.25+0.5*gh));' +
+  'col+=smoothstep(0.88,1.0,tw)*step(0.4,gh)*uMx.x*smoothstep(0.05,0.4,ic.a)*bare*mix(vec3(1.0),ic.rgb/max(ic.a,0.01),0.35)*1.7;}' +
   // 馅：奶油是缎面的柔光，果酱/巧克力酱是湿亮的；有的里面混着彩色脆粒
   'vec3 fc=uFc;if(uFk.z>0.5){vec4 bt=texture2D(uX,vT*4.0);fc=mix(fc,bt.rgb,bt.a);}' +
   'float fw=clamp((nl+0.5)/1.5,0.0,1.0);vec3 litF=fc*(0.74+0.32*fw)*mix(vec3(1.0),vec3(0.93,0.86,0.84),(1.0-fw)*0.6)+fc*uFk.w*0.12*(1.0-fw);' +
   'litF+=pow(nh,uFk.y)*uFk.x*0.75+pow(nh,uFk.y*0.18)*uFk.x*0.12+pow(nh,4.0)*0.04;' +
+  'if(uMx.y>0.0){HP vec2 fc2=floor(vT*300.0+7.0);float fh=hs(fc2);float ft=fract(fh*5.7+n.x*1.7+n.y*2.3+uMx.z*(0.3+0.6*fh));litF+=smoothstep(0.86,1.0,ft)*step(0.45,fh)*uMx.y*vec3(1.0,0.95,1.0)*1.5;}' +
   'col=mix(col,litF,fa*mix(1.0,0.45+0.55*smoothstep(0.0,0.07,vF),uFk.w));gl_FragColor=vec4(col*al,al);}';
 
 // 馅里的碎粒（脆脆、果肉）：一张能平铺的小图
 const bitsCache = new Map();
 function bitsTex(fl){ if (bitsCache.has(fl.label)) return bitsCache.get(fl.label); const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d'), r = rng(hash(fl.label));
+  if (fl.pearls){ for (let i = 0; i < 13; i++){ const px = r() * S, py = r() * S, rr = 13 + r() * 5, col = fl.bits[(r() * fl.bits.length) | 0];
+      for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) paintBead(x, px + ox, py + oy, rr, col, 'boba'); }
+    bitsCache.set(fl.label, c); return c; }
   const n = fl.crunch ? 70 : 34;
   for (let i = 0; i < n; i++){ const px = r() * S, py = r() * S, col = fl.bits[(r() * fl.bits.length) | 0], sz = fl.crunch ? 4 + r() * 6 : 3 + r() * 7, rot = r() * TAU;
     for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]){ x.save(); x.translate(px + ox, py + oy); x.rotate(rot); x.fillStyle = `rgba(${col},${fl.crunch ? 1 : 0.75})`; x.beginPath();
@@ -469,9 +569,9 @@ class GLView {
     const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr);
     if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return; gl.useProgram(pr); this.ok = true;
     const U = n => gl.getUniformLocation(pr, n), A = n => gl.getAttribLocation(pr, n);
-    this.u = { R: U('uR'), O: U('uO'), M: U('uM'), Bias: U('uBias'), Sh: U('uSh'), G: U('uG'), S: U('uS'), Do: U('uDo'), K: U('uK'), Fc: U('uFc'), Fk: U('uFk') };
+    this.u = { R: U('uR'), O: U('uO'), M: U('uM'), Bias: U('uBias'), Sh: U('uSh'), G: U('uG'), S: U('uS'), Do: U('uDo'), K: U('uK'), Fc: U('uFc'), Fk: U('uFk'), Mx: U('uMx') };
     this.a = { P: A('aP'), T: A('aT'), N: A('aN'), A: A('aA'), S: A('aS'), F: A('aF') };
-    gl.uniform1i(U('uB'), 0); gl.uniform1i(U('uD'), 1); gl.uniform1i(U('uC'), 2); gl.uniform1i(U('uX'), 3);
+    gl.uniform1i(U('uB'), 0); gl.uniform1i(U('uD'), 1); gl.uniform1i(U('uC'), 2); gl.uniform1i(U('uX'), 3); gl.uniform1i(U('uI'), 4);
     const uv = new Float32Array(V * 2); for (let j = 0; j < N1; j++) for (let i = 0; i < N1; i++){ const k = j * N1 + i; uv[2 * k] = i / N; uv[2 * k + 1] = j / N; }
     const idx = new Uint16Array(N * N * 6); let q = 0;
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++){ const a = j * N1 + i, b = a + 1, c = a + N1, d = c + 1; idx.set([a, b, c, b, d, c], q); q += 6; }
@@ -484,7 +584,8 @@ class GLView {
     this.texB = new Map(); gl.activeTexture(gl.TEXTURE1); this.tD = this.tex(false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, blank);
     gl.activeTexture(gl.TEXTURE2); this.tC = this.tex(false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, blank);
     gl.activeTexture(gl.TEXTURE3); this.tX = this.tex(false); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, blank); this.xFor = null;
-    this.w = canvas.width; this.h = canvas.height; this.upD = 0; this.upC = 0; }
+    gl.activeTexture(gl.TEXTURE4); this.tI = this.tex(false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, blank);
+    this.w = canvas.width; this.h = canvas.height; this.upD = 0; this.upC = 0; this.upI = 0; }
   tex(mip){ const gl = this.gl, t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); return t; }
@@ -517,6 +618,9 @@ class GLView {
     if (fresh || (d.dirtyC && now - this.upC > 40)){ gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, d.ccv || this.blank); d.dirtyC = false; this.upC = now; }
     const fl = d.fill; gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this.tX);
     if (fl && fl.bits && this.xFor !== fl){ gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bitsTex(fl)); this.xFor = fl; }
+    gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this.tI);
+    if (fresh || (d.dirtyI && now - this.upI > 50)){ gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, d.icv || this.blank); d.dirtyI = false; this.upI = now; }
+    gl.uniform4f(this.u.Mx, d.icv ? d.glit : 0, fl && fl.glitter ? 1 : 0, (now / 1000) % 600, d.icv ? 1 : 0);
     const m = d.m, dc = rgb(d.def.dough), K = d.core, fc = rgb(fl ? fl.col : '255,255,255'); gl.uniform2f(this.u.R, this.w, this.h); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.bI);
     gl.uniform4f(this.u.K, K.gloss, K.sheen, K.sss, K.grain); gl.uniform3f(this.u.Fc, fc[0], fc[1], fc[2]); gl.uniform4f(this.u.Fk, fl ? fl.gloss : 0, fl ? fl.shin : 10, fl && fl.bits ? 1 : 0, fl ? fl.sss : 0);
     gl.uniform1f(this.u.M, 1);
@@ -545,8 +649,9 @@ const Snd = { on: true, c: null, px: 0, pm: 1,
       const b = c.createBuffer(1, sr * 2, sr), d = b.getChannelData(0); let last = 0;
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; this.nb = b;
       const bb = c.createBuffer(1, sr * 2, sr), e = bb.getChannelData(0); for (let i = 0; i < e.length; i++){ last = (last + 0.04 * (Math.random() * 2 - 1)) / 1.04; e[i] = last * 3.5; }
-      const comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4; comp.connect(c.destination);
-      this.m = c.createGain(); this.m.connect(comp);
+      // 手机喇叭小：整体推大一点，再用压缩器压住，脆响更“顶”
+      const comp = c.createDynamicsCompressor(); comp.threshold.value = -20; comp.knee.value = 8; comp.ratio.value = 5; comp.attack.value = 0.002; comp.release.value = 0.14; comp.connect(c.destination);
+      this.m = c.createGain(); this.m.gain.value = 1.45; this.m.connect(comp);
       const src = c.createBufferSource(); src.buffer = bb; src.loop = true; this.lf = c.createBiquadFilter(); this.lf.type = 'lowpass'; this.lf.frequency.value = 300; this.lf.Q.value = 6;
       this.lg = c.createGain(); this.lg.gain.value = 0; src.connect(this.lf); this.lf.connect(this.lg); this.lg.connect(this.m); src.start();
       if (c.state === 'suspended') c.resume().catch(() => {}); } catch (e){ this.c = null; } },
@@ -606,13 +711,34 @@ const Snd = { on: true, c: null, px: 0, pm: 1,
       else if (kind === 'holo') this.grain(tt, 3800 + Math.random() * 5200, 9 + Math.random() * 14, 0.1 + Math.random() * 0.14, 0.006 + Math.random() * 0.01, 'bandpass');
       else this.grain(tt, 2400 + Math.random() * 4200, 0.7 + Math.random() * 2, (kind === 'bubble' ? 0.06 : 0.09) + Math.random() * 0.12, 0.002 + Math.random() * 0.006, 'highpass'); } },
   pop(){ if (!this.ok()) return; const t = this.c.currentTime; this.grain(t, 1600, 0.7, 0.5, 0.012, 'highpass'); this.tone(t, 900 + Math.random() * 300, 240, 0.22, 0.03); this.grain(t + 0.004, 420, 1, 0.25, 0.035, 'lowpass'); },
+  // 珠子：挤出来“啵”、掉桌上“嗒”、在桌上弹“叮嗒”；泡沫粒按扁“咔”
+  bead(kind, what){ if (!this.ok()) return; const t = this.c.currentTime, j = 0.88 + Math.random() * 0.24;
+    if (what === 'out'){ if (kind === 'foam'){ this.grain(t, 2400 * j, 2, 0.35, 0.02); this.tone(t, 700 * j, 300, 0.12, 0.04); }
+      else { this.tone(t, 640 * j, 210, 0.3, 0.075); this.grain(t, 1900 * j, 3, 0.2, 0.025); this.grain(t + 0.002, 380, 1, 0.22, 0.05, 'lowpass'); } }
+    else if (what === 'land'){ if (kind === 'foam') this.grain(t, 3000 * j, 2, 0.08, 0.01); else { this.grain(t, 4200 * j, 6, 0.16, 0.012); this.tone(t, 2600 * j, 2500 * j, 0.05, 0.05, 'triangle'); } }
+    else if (what === 'tap'){ this.grain(t, 4800 * j, 8, 0.22, 0.01); this.tone(t, 3100 * j, 2900 * j, 0.07, 0.06, 'triangle'); this.tone(t + 0.05, 3300 * j, 3200 * j, 0.03, 0.05, 'triangle'); }
+    else { this.grain(t, 2600 * j, 1.6, 0.55, 0.018); this.grain(t + 0.003, 900 * j, 1, 0.25, 0.03); this.tone(t, 1100 * j, 500, 0.1, 0.03); } },
+  // 珍珠岩：一把细细的“沙沙”，越碎越轻
+  sand(n, fresh){ if (!this.ok()) return; const t = this.c.currentTime;
+    for (let i = 0; i < n; i++) this.grain(t + Math.random() * 0.035, (4200 + Math.random() * 5200) * (0.85 + fresh * 0.3), 1.2, (0.05 + Math.random() * 0.07) * (0.45 + 0.55 * fresh), 0.004 + Math.random() * 0.011); },
+  // 闪粉露出来：叮铃一下
+  shimmer(){ if (!this.ok()) return; const t = this.c.currentTime; [5274, 6272, 7040].forEach((f, i) => this.tone(t + i * 0.045, f * (0.97 + Math.random() * 0.06), f, 0.022, 0.28)); },
   snapStr(){ if (!this.ok()) return; const t = this.c.currentTime; this.tone(t, 520, 230, 0.12, 0.06, 'triangle'); this.grain(t, 700, 2, 0.1, 0.03); }
 };
 let frostCv = null;
 function frostPat(x){ if (!frostCv){ const S = 96, c = document.createElement('canvas'); c.width = c.height = S; const y = c.getContext('2d'), im = y.createImageData(S, S), r = rng(11);
     for (let i = 0; i < S * S; i++){ const v = r(); im.data[4 * i] = im.data[4 * i + 1] = im.data[4 * i + 2] = 255; im.data[4 * i + 3] = (v * v * 60) | 0; } y.putImageData(im, 0, 0); frostCv = c; }
   return x.createPattern(frostCv, 'repeat'); }
-function buzz(ms){ try { const ua = navigator.userActivation; if (ua && !ua.hasBeenActive) return; navigator.vibrate && navigator.vibrate(ms); } catch (e){} }
+// 震动：安卓的短震动太弱，统一拉长一点；苹果手机浏览器没有震动接口，就用系统“开关”控件拨一下出一下触感（iOS 17.4 以上），
+// 苹果只认手指正在点/划的那一刻，所以动画里要震的先记着，等下一次手指事件时补上
+const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1);
+let hapT = 0, hapWant = 0;
+function iosTap(){ try { const lab = document.createElement('label'), i = document.createElement('input'); lab.setAttribute('aria-hidden', 'true'); lab.style.display = 'none';
+    i.type = 'checkbox'; i.setAttribute('switch', ''); lab.appendChild(i); document.head.appendChild(lab); lab.click(); document.head.removeChild(lab); } catch (e){} }
+function flushHap(){ if (!IOS || !hapWant) return; const now = performance.now(); if (now - hapT < 45) return; hapT = now; const two = hapWant > 1; hapWant = 0; iosTap(); if (two) setTimeout(iosTap, 85); }
+function buzz(ms){ try { const ua = navigator.userActivation; if (ua && !ua.hasBeenActive) return;
+    if (navigator.vibrate){ navigator.vibrate(Array.isArray(ms) ? ms.map((v, i) => i % 2 ? v : Math.round(v * 1.6 + 8)) : Math.round(ms * 1.6 + 8)); return; }
+    if (IOS){ hapWant = Math.max(hapWant, Array.isArray(ms) || ms >= 14 ? 2 : 1); flushHap(); } } catch (e){} }
 
 // ---------- 捏捏台 ----------
 class Stage {
@@ -620,9 +746,9 @@ class Stage {
     window.CP.stage = this; this.fingers = new Map(); this.falling = []; this.table = []; this.absorb = []; this.flashes = []; this.texts = []; this.bagId = 'none'; this.bub = []; this.marks = []; this.snaps = []; this.lastWet = 0; this.lastBag = 0; this.parts = []; this.ripples = []; this.combo = 0; this.comboT = -9; this.cbig = 0; this.mile = 0; this.crushes = 0; this.t = 0; this.shake = 0; this.lastSay = -9; this.presses = 0; this.g = 'poke'; this.lastLand = 0;
     const L = e => { const r = this.fx.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
     this.fx.addEventListener('pointerdown', e => { if (this.fingers.size >= 2) return; Snd.init(); try { this.fx.setPointerCapture(e.pointerId); } catch (_){}
-      const p = L(e); this.down(e.pointerId, p.x, p.y); });
-    this.fx.addEventListener('pointermove', e => { const f = this.fingers.get(e.pointerId); if (!f) return; const p = L(e); f.x = p.x; f.y = p.y; });
-    const up = e => { const f = this.fingers.get(e.pointerId); if (!f || f.gone) return; this.release(f); if (f.fresh) f.gone = true; else this.fingers.delete(e.pointerId); }; // 点得太快（同一帧里按下又松开）也要留一帧，让这一下能生效
+      const p = L(e); this.down(e.pointerId, p.x, p.y); hapWant = Math.max(hapWant, 1); flushHap(); });
+    this.fx.addEventListener('pointermove', e => { flushHap(); const f = this.fingers.get(e.pointerId); if (!f) return; const p = L(e); f.x = p.x; f.y = p.y; });
+    const up = e => { flushHap(); const f = this.fingers.get(e.pointerId); if (!f || f.gone) return; this.release(f); if (f.fresh) f.gone = true; else this.fingers.delete(e.pointerId); }; // 点得太快（同一帧里按下又松开）也要留一帧，让这一下能生效
     this.fx.addEventListener('pointerup', up); this.fx.addEventListener('pointercancel', up); this.fx.addEventListener('lostpointercapture', up);
     this.fx.addEventListener('contextmenu', e => e.preventDefault());
     new ResizeObserver(() => this.resize()).observe(this.fx); this.resize(); }
@@ -636,7 +762,7 @@ class Stage {
     this.view.w = this.w; this.view.h = this.h; this.cx = this.w / 2; this.cy = this.h * 0.44; this.R = Math.max(70, Math.min(this.w * 0.33, this.h * 0.24, 230)); this.freshBag(); }
   load(def){ this.def = def; this.d = new Dough(def, true); this.done = false; this.presses = 0; this.started = 0;
     this.falling.length = 0; this.table.length = 0; this.absorb.length = 0; this.flashes.length = 0; this.texts.length = 0; this.lastPct = -1; this.saidFull = false;
-    this.parts.length = 0; this.ripples.length = 0; this.combo = 0; this.cbig = 0; this.mile = 0; this.crushes = 0; this.freshBag(); }
+    this.parts.length = 0; this.ripples.length = 0; this.combo = 0; this.cbig = 0; this.mile = 0; this.crushes = 0; this.maxCombo = 0; this.beadsOut = 0; this.freshBag(); }
   reform(){ if (!this.d) return; const ev = this.ev0(); this.d.kneadAll(ev); this.d.reform = 0.55; Snd.init(); Snd.tap(); if (ev.embed) Snd.embed(this.def, ev.embed); }
   start(){ if (this.running) return; this.running = true; this.last = performance.now();
     const loop = now => { if (!this.running) return; requestAnimationFrame(loop); const dt = Math.min(0.033, (now - this.last) / 1000); if (!(dt > 0.0005)) return; this.last = now; this.t += dt; this.update(dt); this.draw(); };
@@ -644,7 +770,7 @@ class Stage {
   stop(){ this.running = false; this.fingers.clear(); if (Snd.c) Snd.squish(0, 1); }
   keyPress(on){ if (on && !this.fingers.has('key')){ Snd.init(); const a = Math.random() * TAU; this.down('key', this.cx + Math.cos(a) * this.R * 0.35, this.cy + Math.sin(a) * this.R * 0.35); }
     else if (!on) this.fingers.delete('key'); }
-  ev0(){ return { touch: 0, snap: 0, rate: 0, crk: 0, c: [0, 0, 0], flash: [], drops: [], peel: 0, embed: 0, burst: 1, seep: 0, ooze: 0, wet: 0, pop: null, cp: [], shat: [], grind: 0, fine: 0 }; }
+  ev0(){ return { touch: 0, snap: 0, rate: 0, crk: 0, c: [0, 0, 0], flash: [], drops: [], peel: 0, embed: 0, burst: 1, seep: 0, ooze: 0, wet: 0, pop: null, cp: [], shat: [], grind: 0, fine: 0, beads: [], sand: 0, foam: 0 }; }
   edgeR(ux, uy){ const P = silhouette(this.def), a = Math.atan2(uy, ux), i = Math.round(((a + TAU) % TAU) / TAU * P.length) % P.length; return Math.hypot(P[i][0], P[i][1]); }
   update(dt){ const d = this.d; if (!d) return; const def = this.def, F = [];
     for (const f of this.fingers.values()){ const fx = (f.x - this.cx) / this.R, fy = (f.y - this.cy) / this.R, g = f.g;
@@ -666,6 +792,11 @@ class Stage {
     if (ev.embed){ Snd.embed(def, ev.embed); buzz(6); }
     const n = Math.min(6, Math.floor(ev.crk / dt * 0.05 + Math.random())); if (n > 0 && F.length) Snd.crinkle(def, n, ev.fine);
     if (ev.grind && this.t - (this.lastTick || 0) > 0.04){ Snd.tick(def, 1 - ev.fine); this.lastTick = this.t; }
+    // 夹心料：泡沫粒“咔”、珍珠岩“沙沙”、闪粉露出来“叮铃”
+    if (ev.foam){ for (let i = 0; i < Math.min(3, ev.foam); i++) setTimeout(() => Snd.bead('foam', 'pop'), i * 28); buzz(8); }
+    if (ev.sand > 0 && F.length){ const q = ev.sand / dt, n2 = Math.min(7, Math.floor(q * 0.09 + Math.random())); if (n2 > 0) Snd.sand(n2, Math.min(1, q * 0.05)); }
+    if (d.glit && (ev.c[0] || ev.peel) && this.t - (this.lastShim || 0) > 0.35){ Snd.shimmer(); this.lastShim = this.t; }
+    if (!reduced && ev.c[0]) this.shake = Math.max(this.shake, 3.2);
     this.juice(dt, ev);
     for (const [id, f] of this.fingers) if (f.gone) this.fingers.delete(id);
     // 爆浆 / 渗出 / 挤馅的声音
@@ -684,8 +815,14 @@ class Stage {
       const er = this.edgeR(Math.cos(a), Math.sin(a)) * this.R * Math.sqrt(Math.max(1, this.area())) + 8 + Math.random() * 46;
       this.falling.push({ s: p.s, x0: sx, y0: sy, x1: this.cx + Math.cos(a) * er, y1: this.cy + Math.sin(a) * er * 0.92 + 6, t: 0, dur: 0.32 + Math.random() * 0.3,
         h: 14 + Math.random() * 26, rot: p.rot, vr: (Math.random() - 0.5) * 9 }); }
+    // 挤出来的珠子：“啵”地弹出去，滚到桌上
+    for (const b of ev.beads){ const sx = this.cx + b.x * this.R, sy = this.cy + b.y * this.R, a = Math.atan2(b.y, b.x) + (Math.random() - 0.5) * 1.3;
+      const er = this.edgeR(Math.cos(a), Math.sin(a)) * this.R * Math.sqrt(Math.max(1, this.area())) + 12 + Math.random() * 60;
+      this.falling.push({ s: beadSprite(b.kind, b.col, b.r), x0: sx, y0: sy, x1: this.cx + Math.cos(a) * er, y1: Math.min(this.h - 160, this.cy + Math.sin(a) * er * 0.92 + 6), t: 0, dur: 0.3 + Math.random() * 0.25, h: 22 + Math.random() * 34, rot: 0, vr: 0 });
+      this.ripple(sx, sy, b.r * this.R * 1.5); this.beadsOut++; }
+    if (ev.beads.length && this.t - (this.lastBead || 0) > 0.05){ Snd.bead(ev.beads[0].kind, 'out'); buzz(ev.beads[0].kind === 'foam' ? 8 : 16); this.lastBead = this.t; }
     for (let i = this.falling.length - 1; i >= 0; i--){ const f = this.falling[i]; f.t += dt / f.dur; f.rot += f.vr * dt;
-      if (f.t >= 1){ this.falling.splice(i, 1); this.table.push({ s: f.s, x: f.x1, y: f.y1, rot: f.rot, a: 1, gen: f.gen || 0 }); if (this.t - this.lastLand > 0.03){ Snd.land(def); this.lastLand = this.t; } } }
+      if (f.t >= 1){ this.falling.splice(i, 1); this.table.push({ s: f.s, x: f.x1, y: f.y1, rot: f.rot, a: 1, gen: f.gen || 0 }); if (this.t - this.lastLand > 0.03){ if (f.s.bead) Snd.bead(f.s.bead, 'land'); else Snd.land(def); this.lastLand = this.t; } } }
     if (this.table.length > 240) this.table.splice(0, this.table.length - 240);
     // 揉的时候，手边桌上的碎皮会被一起揉回面团里
     for (const f of this.fingers.values()){ if (!f.g.knead || f.fx == null) continue; const rr = f.rf * this.R * 1.8 + 26;
@@ -699,9 +836,9 @@ class Stage {
     this.shake *= Math.pow(0.001, dt);
     const pct = Math.round((1 - Math.min(1, d.crazed)) * 100); if (pct !== this.lastPct){ this.lastPct = pct; this.cb.onProgress && this.cb.onProgress(pct); }
     if (!this.done && d.crazed >= 0.9){ this.done = true; buzz([20, 40, 30, 40, 50]); Snd.fanfare(); this.sparkle(this.cx, this.cy - this.R * 0.3, 40);
-      this.cb.onDone && this.cb.onDone({ cracks: d.cracks, peels: d.peels, embeds: d.embeds, crushes: this.crushes, popped: d.popped, fill: d.fill && d.fill.label, presses: this.presses, secs: Math.max(1, Math.round(this.t - this.started)) }); } }
+      this.cb.onDone && this.cb.onDone({ cracks: d.cracks, peels: d.peels, embeds: d.embeds, crushes: this.crushes, combo: this.maxCombo, beads: this.beadsOut, popped: d.popped, fill: d.fill && d.fill.label, presses: this.presses, secs: Math.max(1, Math.round(this.t - this.started)) }); } }
   // ---------- 爽感：戳碎桌上的碎片、碎屑飞溅、连击、里程碑 ----------
-  juice(dt, ev){ const d = this.d, def = this.def, R = this.R; let hits = ev.c[0] + ev.c[1] + ev.c[2];
+  juice(dt, ev){ const d = this.d, def = this.def, R = this.R; let hits = ev.c[0] + ev.c[1] + ev.c[2] + ev.beads.length + ev.foam;
     // 裂开的地方蹦出几粒碎屑
     let budget = 40; for (const c of ev.cp){ if (budget <= 0) break; const n = c.lv === 0 ? 7 : c.lv === 1 ? 4 : 2; budget -= n; this.spray(this.cx + c.x * R, this.cy + c.y * R, c.col, n, c.lv === 0 ? 1.3 : 1); }
     // 点碎粘在面团上的碎皮
@@ -713,7 +850,7 @@ class Stage {
       cand.sort((a, b) => a[0] - b[0]); const pick = cand.slice(0, tap ? 3 : 2).map(c => c[1]).sort((a, b) => b - a);
       for (const i of pick){ this.crushPiece(i, f.x, f.y); got++; } hits += got; }
     // 连击：一下接一下不停，就越来越“上头”
-    if (hits){ this.combo = this.t - this.comboT < 0.75 ? this.combo + hits : hits; this.comboT = this.t; const fp = [...this.fingers.values()][0]; if (fp){ this.cx0 = fp.x; this.cy0 = fp.y; }
+    if (hits){ this.combo = this.t - this.comboT < 0.75 ? this.combo + hits : hits; this.comboT = this.t; if (this.combo > this.maxCombo) this.maxCombo = this.combo; const fp = [...this.fingers.values()][0]; if (fp){ this.cx0 = fp.x; this.cy0 = fp.y; }
       const M = [[10, '好酥！'], [25, '停不下来！'], [50, '酥到掉渣！'], [100, '捏捏大师！'], [200, '解压满分！']];
       for (let i = M.length - 1; i >= 0; i--) if (this.combo >= M[i][0] && this.cbig < M[i][0]){ this.cbig = M[i][0]; this.say(M[i][1], 30 + i * 4); Snd.chime(i + 1); buzz([12, 40, 18]); this.sparkle(this.cx0 ?? this.cx, (this.cy0 ?? this.cy) - 30, 14 + i * 6); break; } }
     if (this.t - this.comboT > 0.75){ this.combo = 0; this.cbig = 0; }
@@ -735,11 +872,16 @@ class Stage {
     const x = (X - this.cx) / this.R, y = (Y - this.cy) / this.R, b = Math.floor(((Math.atan2(y, x) + TAU) % TAU) / TAU * N) % N;
     return Math.hypot(x, y) < Math.max(o[b], o[(b + 1) % N], o[(b + N - 1) % N]) + 0.04; }
   dustDot(x, y, r, col){ const c = this.layer('dust').getContext('2d'); c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); c.fillStyle = `rgba(${col},.9)`; c.beginPath(); c.arc(x, y, Math.max(0.6, r), 0, TAU); c.fill(); }
-  crushPiece(i, fx, fy){ const t = this.table[i], s = t.s, def = this.def, R = this.R; this.table.splice(i, 1); this.crushes++;
+  crushPiece(i, fx, fy){ const t = this.table[i], s = t.s, def = this.def, R = this.R;
+    if (s.bead && s.bead !== 'foam'){ this.table.splice(i, 1); let dx = t.x - fx, dy = t.y - fy; const dl = Math.hypot(dx, dy); if (dl < 2){ const a = Math.random() * TAU; dx = Math.cos(a); dy = Math.sin(a); } else { dx /= dl; dy /= dl; }
+      const a = Math.atan2(dy, dx) + (Math.random() - 0.5) * 0.7, L = 30 + Math.random() * 50, x1 = Math.max(10, Math.min(this.w - 10, t.x + Math.cos(a) * L)), y1 = Math.max(70, Math.min(this.h - 160, t.y + Math.sin(a) * L));
+      this.falling.push({ s, x0: t.x, y0: t.y, x1, y1, t: 0, dur: 0.2 + Math.random() * 0.12, h: 8 + Math.random() * 14, rot: 0, vr: 0 });
+      this.ripple(t.x, t.y, s.r * R * 1.4); Snd.bead(s.bead, 'tap'); buzz(6); return; }
+    this.table.splice(i, 1); this.crushes++;
     this.ripple(t.x, t.y, s.r * R * 1.3); this.spray(t.x, t.y, s.col, s.r > 0.06 ? 6 : 4, 0.8);
     if (s.r <= 0.03 || !s.poly || (t.gen || 0) >= 2){ // 碾成粉：撒一小撮渣在桌上（大块戳两次变小块，第三下成粉）
       for (let k = 0; k < 10 + s.r * 500; k++){ const a = Math.random() * TAU, q = Math.random() * s.r * R * 1.6; this.dustDot(t.x + Math.cos(a) * q, t.y + Math.sin(a) * q, 0.5 + Math.random() * 1.3, s.col); }
-      Snd.crush(def, 0); buzz(5); return; }
+      if (s.bead) Snd.bead('foam', 'pop'); else Snd.crush(def, 0); buzz(5); return; }
     Snd.crush(def, s.r); buzz(s.r > 0.06 ? 14 : 8);
     const subs = splitSprite(def, s), cr = Math.cos(t.rot), sr = Math.sin(t.rot);
     for (const u of subs){ const ox = (u.mx - s.mx) * R, oy = (u.my - s.my) * R, x0 = t.x + ox * cr - oy * sr, y0 = t.y + ox * sr + oy * cr;
@@ -849,6 +991,10 @@ class Stage {
   area(){ const d = this.d; let a = 0, n = 0; for (let k = 0; k < V; k++) if (d.M[k]){ a += d.J[k]; n++; } return n ? a / n : 1; }
   say(text, size){ const f = [...this.fingers.values()][0] || { x: this.cx, y: this.cy };
     this.texts.push({ text, x: f.x + (Math.random() - 0.5) * 30, y: f.y - 56, size, life: 1 }); this.lastSay = this.t; }
+  // 截一张现在的样子做分享海报：画完马上读，不然 WebGL 画布会被清空
+  snapshot(size = 720){ if (!this.d) return null; this.draw(); const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d');
+    const crop = Math.min(this.w, this.h, this.R * 3.3), x0 = this.cx - crop / 2, y0 = Math.max(0, this.cy - crop / 2), sg = this.glc.width / this.w;
+    g.drawImage(this.glc, x0 * sg, y0 * sg, crop * sg, crop * sg, 0, 0, size, size); g.drawImage(this.fx, x0 * this.dpr, y0 * this.dpr, crop * this.dpr, crop * this.dpr, 0, 0, size, size); return c; }
   sprite(x, y, s, rot, sc, alpha){ const c = this.fxx; c.save(); c.globalAlpha = alpha; c.translate(x, y); c.rotate(rot); c.scale(sc, sc); c.drawImage(s.cv, -s.cx, -s.cy); c.restore(); }
   draw(){ if (!this.d) return; const d = this.d, sx = (Math.random() - 0.5) * this.shake, sy = (Math.random() - 0.5) * this.shake, F = [...this.fingers.values()], R = this.R;
     const live = []; for (const f of F){ if (f.sub) live.push(...f.sub); else live.push(f); }
@@ -882,5 +1028,5 @@ class Stage {
       x.fillStyle = '#1d1d1f'; x.fillText(t.text, 0, 0); x.restore(); } }
 }
 
-window.CP = { Stage, Snd, drawThumb, thumb, MAT, GEST, CORE, MAT_CORE, FILL, BAGS, rng };
+window.CP = { Stage, Snd, drawThumb, thumb, MAT, GEST, CORE, MAT_CORE, FILL, BAGS, MIX, mixOf, rng, hash, buzz };
 })();
