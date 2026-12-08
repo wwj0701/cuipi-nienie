@@ -105,6 +105,7 @@ const FILL = {
   lychee:  { label: '荔枝汁', col: '250,248,236', yld: 0.1, flow: 1.45, gloss: 0.95, shin: 70, sss: 0.9 },
   mango:   { label: '芒果泥', col: '255,178,28', yld: 0.26, flow: 1.05, gloss: 0.7, shin: 40, sss: 0.6 },
   persimmon:{ label: '柿子流心', col: '255,124,24', yld: 0.2, flow: 1.15, gloss: 0.85, shin: 52, sss: 0.75 },
+  dinogoo: { label: '恐龙蛋橙浆', col: '255,112,22', yld: 0.14, flow: 1.3, gloss: 0.92, shin: 62, sss: 0.7 },
   cheese:  { label: '热芝士', col: '255,204,64', yld: 0.32, flow: 1.0, gloss: 0.7, shin: 40, sss: 0.45 },
   soup:    { label: '蟹黄汤汁', col: '255,132,24', yld: 0.06, flow: 1.6, gloss: 0.95, shin: 72, sss: 0.7 },
   mash:    { label: '土豆泥', col: '255,232,160', yld: 0.55, flow: 0.8, gloss: 0.22, shin: 14, sss: 0.3 },

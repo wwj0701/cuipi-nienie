@@ -258,13 +258,13 @@ function buildShop(){
   const paint = () => grid.querySelectorAll('.card').forEach(c => { if (c.offsetParent) drawThumb(c.querySelector('canvas'), byId[c.dataset.id]); });
   let t = 0, lastW = 0; new ResizeObserver(() => { const w = grid.clientWidth; if (w === lastW) return; lastW = w; clearTimeout(t); t = setTimeout(paint, 80); }).observe(grid);
   const fills = ITEMS.filter(d => d.fill).length, mixes = ITEMS.filter(d => mixOf(d).length).length;
-  $('eyebrow').textContent = `新到会发光的蓝眼泪 · 液态玻璃 · 琥珀吐司 · 黄油小面包 · ${ITEMS.length} 颗 · ${fills} 颗会爆浆 · ${mixes} 颗有夹心料`;
+  $('eyebrow').textContent = `新到会发光的蓝眼泪 · 爆浆恐龙蛋 · 黑巧爆浆球 · 液态玻璃 · ${ITEMS.length} 颗 · ${fills} 颗会爆浆 · ${mixes} 颗有夹心料`;
   applyFilter(); }
 
 function applyFilter(){
   $('seg').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === filter));
   $('segNote').textContent = filter === 'all' ? '全都捏哪儿留哪儿、不回弹。芯按店里的叫法分七种：泥感绵密、胶感拉丝、超软蓬松、水感化开、丝滑细腻、麦芽糖黏糊、流心软糯。'
-    : filter === 'nu' ? '这一批新到的：抖音上正火的蓝眼泪夜光捏捏（只装在袋子里卖，点“关灯”它会发光，越捏越亮）、透明得像玻璃的液态玻璃蛋黄、琥珀色焦糖壳的脆皮吐司、海盐黄油小面包。还有：每颗爆浆的瞬间会自动放一段慢动作回放。'
+    : filter === 'nu' ? '这一批新到的：抖音上正火的蓝眼泪夜光捏捏（只装在袋子里卖，点“关灯”它会发光，越捏越亮）、透明得像玻璃的液态玻璃蛋黄、琥珀色焦糖壳的脆皮吐司、海盐黄油小面包；还有照抖音上最火的几条做的：博主吐司椰椰点赞最高的爆浆恐龙蛋，捏捏店豆思思、有点甜捏、桃小里里、O椰耶的招牌（咸蛋黄肉松小贝、草莓奶油蛋糕、桃桃麻薯团、黑巧爆浆球）。每颗爆浆的瞬间会自动放一段慢动作回放。'
     : filter === 'yam' ? '网上最火的那种：紫红的薯皮一捏裂成一大块一大块，橙红的流心从裂缝里鼓出来，一直捏会整根爆浆。'
     : filter === 'idea' ? '不是吃的，但摸起来、听起来都像真东西：一敲就开的晶洞石头、冻着气泡的老冰、透着岩浆的火山石、晒裂的泥块、刷了三十层蜡的黄油脆皮。'
     : filter === 'fill' ? '一直捏，越捏越鼓，壳一破里面的馅“噗”地爆出一大坨。套个袋子捏，馅会糊满袋子。'
