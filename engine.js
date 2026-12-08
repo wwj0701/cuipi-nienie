@@ -7,6 +7,25 @@ const TAU = Math.PI * 2, EXT = 1.35, TS = 1024, DS = 1024, CS = 512, N = 60, N1 
 const TILT = 0.42, HC = 0.22, tiltY = (y, h) => y - TILT * (h - HC);
 const PX = TS / (2 * EXT), DPX = DS / (2 * EXT), CPX = CS / (2 * EXT), IS = 1024, IPX = IS / (2 * EXT);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// 画布能力：抖音小游戏的画布不支持 clip，可能也不支持 filter 模糊。不支持就换成“先画到临时画布、再按形状裁掉”的画法；网页上照旧
+const CAN = (() => { const r = { clip: true, blur: true }; try { const c = document.createElement('canvas'); c.width = c.height = 8; const x = c.getContext('2d');
+  x.save(); x.beginPath(); x.rect(0, 0, 4, 8); x.clip(); x.fillStyle = '#000'; x.fillRect(0, 0, 8, 8); x.restore(); r.clip = x.getImageData(6, 4, 1, 1).data[3] === 0;
+  x.clearRect(0, 0, 8, 8); x.filter = 'blur(2px)'; x.fillRect(3, 3, 2, 2); x.filter = 'none'; r.blur = x.getImageData(0, 4, 1, 1).data[3] > 0; } catch (e){ r.clip = false; r.blur = false; }
+  return Object.assign(r, window.CP_FORCE || {}); })();
+const scratchC = {};
+function scratch(k, w, h){ let c = scratchC[k]; if (!c) c = scratchC[k] = document.createElement('canvas'); if (c.width !== w || c.height !== h){ c.width = w; c.height = h; }
+  const x = c.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, w, h); return c; }
+// 只在 pathFn 画出的形状里面画 drawFn（m 是当时的变换）
+function inPath(g, W, H, m, pathFn, drawFn){ if (CAN.clip){ g.save(); g.setTransform(m[0], m[1], m[2], m[3], m[4], m[5]); pathFn(g); g.clip(); drawFn(g); g.restore(); return; }
+  const t = scratch('clip', W, H), x = t.getContext('2d'); x.setTransform(m[0], m[1], m[2], m[3], m[4], m[5]); drawFn(x);
+  x.setTransform(m[0], m[1], m[2], m[3], m[4], m[5]); x.globalAlpha = 1; x.globalCompositeOperation = 'destination-in'; x.fillStyle = '#000'; pathFn(x); x.fill();
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.drawImage(t, 0, 0); g.restore(); }
+// 模糊着画一张图：不支持 filter 就先缩小再放大（效果接近）
+function blurDraw(g, img, px, W, H){ if (CAN.blur){ g.filter = `blur(${px}px)`; g.drawImage(img, 0, 0); g.filter = 'none'; return; }
+  if (px < 0.8){ g.drawImage(img, 0, 0); return; }
+  const f = Math.min(16, px * 2.2), w = Math.max(1, Math.round(W / f)), h = Math.max(1, Math.round(H / f)); let src = img, sw = W, sh = H;
+  if (f > 4){ const m = scratch('blur1', Math.max(1, Math.round(W / 2)), Math.max(1, Math.round(H / 2))); m.getContext('2d').drawImage(img, 0, 0, m.width, m.height); src = m; sw = m.width; sh = m.height; }
+  const t = scratch('blur2', w, h); t.getContext('2d').drawImage(src, 0, 0, sw, sh, 0, 0, w, h); g.drawImage(t, 0, 0, w, h, 0, 0, W, H); }
 
 function rng(seed){ return function(){ seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
   t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -150,10 +169,12 @@ const BAGS = {
 
 const bodyCache = new Map();
 function bodyCanvas(def){ if (bodyCache.has(def.id)) return bodyCache.get(def.id);
-  const cv = document.createElement('canvas'); cv.width = cv.height = TS; const c = cv.getContext('2d'), P = silhouette(def);
-  c.translate(TS / 2, TS / 2); c.beginPath(); P.forEach((p, i) => i ? c.lineTo(p[0] * PX, p[1] * PX) : c.moveTo(p[0] * PX, p[1] * PX)); c.closePath(); c.clip();
-  def.paint(c, PX, rng(hash(def.id)));
-  handmade(cv, def);
+  const cv = document.createElement('canvas'); cv.width = cv.height = TS; const c = cv.getContext('2d'), P = silhouette(def), tex = window.CP_TEX && window.CP_TEX[def.id];
+  const sil = g => { g.beginPath(); P.forEach((p, i) => i ? g.lineTo(p[0] * PX, p[1] * PX) : g.moveTo(p[0] * PX, p[1] * PX)); g.closePath(); };
+  c.translate(TS / 2, TS / 2);
+  if (tex){ sil(c); c.fillStyle = '#000'; c.fill(); c.globalCompositeOperation = 'source-in'; c.drawImage(tex, -TS / 2, -TS / 2, TS, TS); c.globalCompositeOperation = 'source-over'; } // 预先画好的皮（小游戏用），按轮廓抠出来
+  else if (CAN.clip){ sil(c); c.clip(); def.paint(c, PX, rng(hash(def.id))); handmade(cv, def); }
+  else { def.paint(c, PX, rng(hash(def.id))); c.globalCompositeOperation = 'destination-in'; sil(c); c.fillStyle = '#000'; c.fill(); c.globalCompositeOperation = 'source-over'; handmade(cv, def); }
   if (def.hole){ const [hx, hy, hr] = def.hole; c.globalCompositeOperation = 'destination-out'; c.fillStyle = '#000'; c.beginPath(); c.arc(hx * PX, hy * PX, hr * PX, 0, TAU); c.fill(); c.globalCompositeOperation = 'source-over'; }
   bodyCache.set(def.id, cv); return cv; }
 
@@ -201,19 +222,18 @@ function makeSprite(def, poly, cx, cy){ let x0 = 9, y0 = 9, x1 = -9, y1 = -9;
   for (const p of poly){ x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }
   const pad = 4, w = Math.ceil((x1 - x0) * PX) + pad * 2, h = Math.ceil((y1 - y0) * PX) + pad * 2, cv = document.createElement('canvas'); cv.width = w; cv.height = h;
   const c = cv.getContext('2d'), tx = (cx - x0) * PX, ty = (cy - y0) * PX;
-  const path = (dx, dy, s = 1) => { c.beginPath(); poly.forEach((p, i) => { const X = pad + tx + (p[0] - cx) * PX * s + dx, Y = pad + ty + (p[1] - cy) * PX * s + dy; i ? c.lineTo(X, Y) : c.moveTo(X, Y); }); c.closePath(); };
+  const pathOn = (g, dx, dy, s = 1) => { g.beginPath(); poly.forEach((p, i) => { const X = pad + tx + (p[0] - cx) * PX * s + dx, Y = pad + ty + (p[1] - cy) * PX * s + dy; i ? g.lineTo(X, Y) : g.moveTo(X, Y); }); g.closePath(); }, path = (dx, dy, s) => pathOn(c, dx, dy, s), I1 = [1, 0, 0, 1, 0, 0];
   // clean：只有这块壳本身（揉进面团时用，不带阴影和白边）
   const cl = document.createElement('canvas'); cl.width = w; cl.height = h; const q = cl.getContext('2d');
-  q.beginPath(); poly.forEach((p, i) => { const X = pad + tx + (p[0] - cx) * PX, Y = pad + ty + (p[1] - cy) * PX; i ? q.lineTo(X, Y) : q.moveTo(X, Y); }); q.closePath(); q.clip();
-  q.drawImage(bodyCanvas(def), -(TS / 2 + x0 * PX) + pad, -(TS / 2 + y0 * PX) + pad);
+  inPath(q, w, h, I1, g => pathOn(g, 0, 0), g => g.drawImage(bodyCanvas(def), -(TS / 2 + x0 * PX) + pad, -(TS / 2 + y0 * PX) + pad));
   const B0 = bodyData(def), o0 = (Math.max(0, Math.min(TS - 1, Math.round(TS / 2 + cy * PX))) * TS + Math.max(0, Math.min(TS - 1, Math.round(TS / 2 + cx * PX)))) * 4;
   const sc = B0[o0 + 3] > 100 ? [B0[o0], B0[o0 + 1], B0[o0 + 2]] : [245, 240, 235], lip = sc.map(v => Math.round(v + (255 - v) * 0.3)).join(','), dark = sc.map(v => Math.round(v * 0.5)).join(','), dc = (def.dough || '245,238,228').split(',').map(Number), side = dc.map((v, i) => Math.round((v * 0.6 + sc[i] * 0.4) * 0.78)).join(',');
   c.save(); c.shadowColor = 'rgba(50,30,24,.42)'; c.shadowBlur = 4; c.shadowOffsetX = 1.4; c.shadowOffsetY = 3; path(0.9, 2.4); c.fillStyle = `rgb(${dark})`; c.fill(); c.restore();
   c.save(); path(0.45, 1.2); c.fillStyle = `rgb(${side})`; c.fill(); c.restore();
-  c.save(); path(0, 0); c.clip(); c.drawImage(bodyCanvas(def), -(TS / 2 + x0 * PX) + pad, -(TS / 2 + y0 * PX) + pad);
-  const ang = Math.random() * TAU, gx = Math.cos(ang) * w * 0.5, gy = Math.sin(ang) * h * 0.5, gr = c.createLinearGradient(w / 2 - gx, h / 2 - gy, w / 2 + gx, h / 2 + gy);
-  gr.addColorStop(0, 'rgba(255,255,255,.16)'); gr.addColorStop(0.5, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(40,20,10,.14)'); c.fillStyle = gr; c.fillRect(0, 0, w, h);
-  c.lineWidth = 1.5; c.strokeStyle = `rgba(${lip},.5)`; path(0, 0); c.stroke(); c.lineWidth = 1; c.strokeStyle = `rgba(${dark},.35)`; path(0.6, 0.9); c.stroke(); c.restore();
+  inPath(c, w, h, I1, g => pathOn(g, 0, 0), g => { g.drawImage(bodyCanvas(def), -(TS / 2 + x0 * PX) + pad, -(TS / 2 + y0 * PX) + pad);
+    const ang = Math.random() * TAU, gx = Math.cos(ang) * w * 0.5, gy = Math.sin(ang) * h * 0.5, gr = g.createLinearGradient(w / 2 - gx, h / 2 - gy, w / 2 + gx, h / 2 + gy);
+    gr.addColorStop(0, 'rgba(255,255,255,.16)'); gr.addColorStop(0.5, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(40,20,10,.14)'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    g.lineWidth = 1.5; g.strokeStyle = `rgba(${lip},.5)`; pathOn(g, 0, 0); g.stroke(); g.lineWidth = 1; g.strokeStyle = `rgba(${dark},.35)`; pathOn(g, 0.6, 0.9); g.stroke(); });
   // 甜甜圈：碎皮落在洞上的那部分（连阴影和白边）挖掉，不然洞里会出现灰色的碎片
   if (def.hole){ const [hx, hy, hr] = def.hole, X = pad + tx + (hx - cx) * PX, Y = pad + ty + (hy - cy) * PX;
     for (const g of [c, q]){ g.save(); g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; g.beginPath(); g.arc(X, Y, hr * PX, 0, TAU); g.fill(); g.restore(); } }
@@ -654,7 +674,7 @@ class GLView {
     this.ok = false; if (!gl) return;
     const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); return o; };
     const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr);
-    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return; gl.useProgram(pr); this.ok = true;
+    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return; gl.useProgram(pr); this.pr = pr; this.ok = true;
     const U = n => gl.getUniformLocation(pr, n), A = n => gl.getAttribLocation(pr, n);
     this.u = { R: U('uR'), O: U('uO'), M: U('uM'), Bias: U('uBias'), Sh: U('uSh'), G: U('uG'), S: U('uS'), Do: U('uDo'), K: U('uK'), Fc: U('uFc'), Fk: U('uFk'), Mx: U('uMx'), W: U('uW') };
     this.a = { P: A('aP'), T: A('aT'), N: A('aN'), A: A('aA'), S: A('aS'), F: A('aF') };
@@ -699,7 +719,7 @@ class GLView {
       let a = (M[k] ? 0.64 + 0.36 * Math.pow(Math.min(1, Z[k] / (0.5 * zm)), 0.65) : 0.64) * (1 - Math.min(0.12, Math.max(0, cv) * 18));
       for (const f of F){ if (!f.contact) continue; const dx = P[2 * k] - f.fx, dy = P[2 * k + 1] - f.fy, q = (dx * dx + dy * dy) / (f.rf * f.rf); if (q < 4) a *= 1 - 0.16 * f.p * Math.exp(-q * 1.5); }
       ao[k] = a; op[k] = M[k] ? d.OP[k] : 0; }
-    gl.viewport(0, 0, this.cv.width, this.cv.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.viewport(0, 0, this.cv.width, this.cv.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); if (this.under){ this.under(gl); gl.useProgram(this.pr); }
     const at = (b, loc, n, data) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); if (data) gl.bufferSubData(gl.ARRAY_BUFFER, 0, data); gl.vertexAttribPointer(loc, n, gl.FLOAT, false, 0, 0); gl.enableVertexAttribArray(loc); };
     at(this.bP, this.a.P, 2, pos); at(this.bT, this.a.T, 2); at(this.bN, this.a.N, 3, nr); at(this.bA, this.a.A, 1, ao); at(this.bS, this.a.S, 1, op); at(this.bF, this.a.F, 1, fz);
     const tb = this.body(d.def); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tb);
@@ -848,6 +868,7 @@ function buzz(ms){ try { const ua = navigator.userActivation; if (ua && !ua.hasB
 class Stage {
   constructor(els, cb){ this.glc = els.gl; this.fx = els.fx; this.cb = cb; this.fxx = this.fx.getContext('2d'); this.view = new GLView(this.glc); this.ok = this.view.ok;
     window.CP.stage = this; this.fingers = new Map(); this.falling = []; this.table = []; this.absorb = []; this.flashes = []; this.texts = []; this.bagId = 'none'; this.bub = []; this.marks = []; this.snaps = []; this.lastWet = 0; this.lastBag = 0; this.parts = []; this.ripples = []; this.combo = 0; this.comboT = -9; this.cbig = 0; this.mile = 0; this.crushes = 0; this.t = 0; this.shake = 0; this.lastSay = -9; this.presses = 0; this.g = 'poke'; this.lastLand = 0;
+    this.manual = !!els.manual; this.layoutFn = els.layout || null; this.dprMax = els.dpr || 2; if (this.manual){ this.resize(els.w, els.h); return; }
     const L = e => { const r = this.fx.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
     this.fx.addEventListener('pointerdown', e => { if (this.fingers.size >= 2) return; Snd.init(); try { this.fx.setPointerCapture(e.pointerId); } catch (_){}
       const p = L(e); this.down(e.pointerId, p.x, p.y); hapWant = Math.max(hapWant, 1); flushHap(); });
@@ -861,16 +882,18 @@ class Stage {
   down(id, x, y){ const r = Math.random; this.fingers.set(id, { x, y, p: 0, g: GEST[this.g], contact: false, fx: null, fy: null, sub: null, fresh: true, lx: x, ly: y, wr: Array.from({ length: 9 }, (_, i) => ({ a: i / 9 * TAU + r() * 0.5, l: 0.35 + r() * 0.65, b: (r() - 0.5) * 0.5 })) });
     if (this.bagId !== 'none' && this.inBag(x, y)){ Snd.bag(this.bagId, 9); }
     if (this.d){ this.presses++; if (!this.started) this.started = this.t; this.cb.onTouch && this.cb.onTouch(); } }
-  resize(){ const r = this.fx.getBoundingClientRect(); this.dpr = Math.min(2, devicePixelRatio || 1); this.w = r.width || 1; this.h = r.height || 1;
+  resize(W, H){ if (W){ this.mw = W; this.mh = H; } const r = this.mw ? { width: this.mw, height: this.mh } : this.fx.getBoundingClientRect(); this.dpr = Math.min(this.dprMax || 2, devicePixelRatio || 1); this.w = r.width || 1; this.h = r.height || 1;
     for (const c of [this.glc, this.fx]){ c.width = Math.round(this.w * this.dpr); c.height = Math.round(this.h * this.dpr); }
-    this.view.w = this.w; this.view.h = this.h; this.cx = this.w / 2; this.cy = this.h * 0.44; this.R = Math.max(70, Math.min(this.w * 0.33, this.h * 0.24, 230)); this.freshBag(); }
+    this.view.w = this.w; this.view.h = this.h; this.cx = this.w / 2; this.cy = this.h * 0.44; this.R = Math.max(70, Math.min(this.w * 0.33, this.h * 0.24, 230));
+    if (this.layoutFn){ const o = this.layoutFn(this.w, this.h); this.cx = o.cx; this.cy = o.cy; this.R = o.R; } this.freshBag(); }
   load(def){ this.def = def; this.d = new Dough(def, true); this.done = false; this.presses = 0; this.started = 0;
     this.falling.length = 0; this.table.length = 0; this.absorb.length = 0; this.flashes.length = 0; this.texts.length = 0; this.lastPct = -1; this.saidFull = false;
     this.parts.length = 0; this.ripples.length = 0; this.combo = 0; this.cbig = 0; this.mile = 0; this.crushes = 0; this.maxCombo = 0; this.beadsOut = 0; this.freshBag(); }
   reform(){ if (!this.d) return; const ev = this.ev0(); this.d.kneadAll(ev); this.d.reform = 0.55; Snd.init(); Snd.tap(); if (ev.embed) Snd.embed(this.def, ev.embed); }
-  start(){ if (this.running) return; this.running = true; this.last = performance.now();
-    const loop = now => { if (!this.running) return; requestAnimationFrame(loop); const dt = Math.min(0.033, (now - this.last) / 1000); if (!(dt > 0.0005)) return; this.last = now; this.t += dt; this.update(dt); this.draw(); };
+  start(){ if (this.running) return; this.running = true; this.last = performance.now(); if (this.manual) return;
+    const loop = now => { if (!this.running) return; requestAnimationFrame(loop); this.frame(now); };
     requestAnimationFrame(loop); }
+  frame(now){ const dt = Math.min(0.033, (now - this.last) / 1000); if (!(dt > 0.0005)) return false; this.last = now; this.t += dt; this.update(dt); this.draw(); return true; }
   stop(){ this.running = false; this.fingers.clear(); if (Snd.c) Snd.squish(0, 1); }
   keyPress(on){ if (on && !this.fingers.has('key')){ Snd.init(); const a = Math.random() * TAU; this.down('key', this.cx + Math.cos(a) * this.R * 0.35, this.cy + Math.sin(a) * this.R * 0.35); }
     else if (!on) this.fingers.delete('key'); }
@@ -1056,20 +1079,20 @@ class Stage {
       y.globalCompositeOperation = 'source-in'; y.fillStyle = col; y.fillRect(0, 0, W, H); y.globalCompositeOperation = 'source-over'; return t; };
     // 袋子外面看到的影子：往右下错一点
     y.clearRect(0, 0, W, H); y.drawImage(cov, 1.5 * k, 2.5 * k); y.globalCompositeOperation = 'destination-out'; y.drawImage(cov, 0, 0); y.globalCompositeOperation = 'source-in'; y.fillStyle = 'rgba(70,50,40,.16)'; y.fillRect(0, 0, W, H);
-    y.globalCompositeOperation = 'source-over'; x.filter = `blur(${1.2 * k}px)`; x.drawImage(t, 0, 0); x.filter = 'none';
+    y.globalCompositeOperation = 'source-over'; blurDraw(x, t, 1.2 * k, W, H);
     // 浆本身：颜色 + 碎粒；右下边缘厚、发暗，左上边缘被光打亮，再加湿亮的高光
     z.drawImage(cov, 0, 0); z.globalCompositeOperation = 'source-in'; z.fillStyle = `rgb(${fl.col})`; z.fillRect(0, 0, W, H);
     if (fl.bits){ z.globalCompositeOperation = 'source-atop'; z.fillStyle = z.createPattern(bitsTex(fl), 'repeat'); z.fillRect(0, 0, W, H); }
     z.globalCompositeOperation = 'source-atop';
-    z.filter = `blur(${3 * k}px)`; z.drawImage(edge(-6, -6, 'rgba(40,20,10,.26)'), 0, 0);
-    z.filter = `blur(${2.5 * k}px)`; z.drawImage(edge(5, 5, 'rgba(255,255,255,.22)'), 0, 0);
-    z.filter = `blur(${0.6 * k}px)`; z.drawImage(edge(1.6, 1.6, 'rgba(255,255,255,.55)'), 0, 0);
-    if (this.hov){ z.filter = `blur(${0.8 * k}px)`; z.globalAlpha = 0.85; z.drawImage(this.hov, 0, 0); z.globalAlpha = 1; }
+    blurDraw(z, edge(-6, -6, 'rgba(40,20,10,.26)'), 3 * k, W, H);
+    blurDraw(z, edge(5, 5, 'rgba(255,255,255,.22)'), 2.5 * k, W, H);
+    blurDraw(z, edge(1.6, 1.6, 'rgba(255,255,255,.55)'), 0.6 * k, W, H);
+    if (this.hov){ z.globalAlpha = 0.85; blurDraw(z, this.hov, 0.8 * k, W, H); z.globalAlpha = 1; }
     z.filter = 'none'; z.globalCompositeOperation = 'source-over';
     x.globalAlpha = 0.93; x.drawImage(bd, 0, 0); x.globalAlpha = 1; this.smDirty = false; this.smT = this.t; }
   bagPath(x, b){ x.beginPath(); x.roundRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0, b.r); }
   drawBag(x, live){ const B = BAGS[this.bagId]; if (!B || this.bagId === 'none' || !this.w) return; const b = this.bagRect(), R = this.R, bw = b.x1 - b.x0, bh = b.y1 - b.y0;
-    x.save(); this.bagPath(x, b); x.clip();
+    inPath(x, this.fx.width, this.fx.height, [this.dpr, 0, 0, this.dpr, 0, 0], g => this.bagPath(g, b), x => {
     if (B.frosted){ // 磨砂：一层雾，手指压住的地方贴到捏捏上就透明了
       const fc = this.layer('frv'), y = fc.getContext('2d'); y.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); y.clearRect(0, 0, this.w, this.h); y.globalCompositeOperation = 'source-over';
       y.fillStyle = `rgba(250,250,252,${B.film})`; y.fillRect(b.x0, b.y0, bw, bh); y.fillStyle = frostPat(y); y.fillRect(b.x0, b.y0, bw, bh); y.globalCompositeOperation = 'destination-out';
@@ -1094,8 +1117,8 @@ class Stage {
     x.save(); x.translate((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2); x.rotate(-0.55);
     for (const [o, wd, al] of [[-0.55, 0.32, 1], [0.2, 0.12, 0.7], [0.62, 0.22, 0.5]]){ const X0 = o * bw, g = x.createLinearGradient(X0 - wd * R, 0, X0 + wd * R, 0); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, `rgba(255,255,255,${B.hi * 0.34 * al})`); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(X0 - wd * R, -bh * 1.2, wd * R * 2, bh * 2.4); }
     x.restore();
-    for (const [y0, hh] of [[b.y0, 13], [b.y1 - 11, 11]]){ x.fillStyle = 'rgba(255,255,255,.34)'; x.fillRect(b.x0, y0, bw, hh); x.fillStyle = 'rgba(120,120,140,.1)'; for (let X = b.x0 + 2; X < b.x1; X += 3) x.fillRect(X, y0 + 1, 1, hh - 2); }
-    x.restore(); x.save(); this.bagPath(x, b); x.lineWidth = 1.5; x.strokeStyle = 'rgba(255,255,255,.85)'; x.stroke(); x.lineWidth = 1; x.strokeStyle = 'rgba(40,40,60,.1)'; x.stroke();
+    for (const [y0, hh] of [[b.y0, 13], [b.y1 - 11, 11]]){ x.fillStyle = 'rgba(255,255,255,.34)'; x.fillRect(b.x0, y0, bw, hh); x.fillStyle = 'rgba(120,120,140,.1)'; for (let X = b.x0 + 2; X < b.x1; X += 3) x.fillRect(X, y0 + 1, 1, hh - 2); } });
+    x.save(); this.bagPath(x, b); x.lineWidth = 1.5; x.strokeStyle = 'rgba(255,255,255,.85)'; x.stroke(); x.lineWidth = 1; x.strokeStyle = 'rgba(40,40,60,.1)'; x.stroke();
     x.fillStyle = 'rgba(255,255,255,.9)'; x.beginPath(); x.roundRect((b.x0 + b.x1) / 2 - 15, b.y0 + 3, 30, 7, 3.5); x.fill(); x.restore(); }
 
   // ---------- 拉丝：黏的芯（糯米、麦芽糖）被手指拖开时，中间扯出几根丝，扯太长就“啵”地断开缩回去 ----------
@@ -1159,5 +1182,7 @@ class Stage {
       x.fillStyle = '#1d1d1f'; x.fillText(t.text, 0, 0); x.restore(); } }
 }
 
-window.CP = { Stage, Snd, drawThumb, thumb, MAT, GEST, CORE, MAT_CORE, FILL, BAGS, MIX, mixOf, rng, hash, buzz };
+// 换下一颗时把上一颗的大贴图扔掉（小游戏内存小）
+function forget(id){ bodyCache.delete(id); bodyPix.delete(id); }
+window.CP = { Stage, Snd, drawThumb, thumb, bodyCanvas, forget, CAN, MAT, GEST, CORE, MAT_CORE, FILL, BAGS, MIX, mixOf, rng, hash, buzz };
 })();
