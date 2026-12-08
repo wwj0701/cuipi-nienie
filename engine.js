@@ -77,6 +77,8 @@ const FILL = {
   chestnut:{ label: '板栗薯泥', col: '255,200,86', yld: 0.5, flow: 0.85, gloss: 0.35, shin: 22, sss: 0.35 },
   ube:     { label: '紫薯泥', col: '132,56,170', yld: 0.36, flow: 1.0, gloss: 0.6, shin: 32, sss: 0.35 },
   syrup:   { label: '焦糖蜜', col: '214,116,24', yld: 0.12, flow: 1.4, gloss: 0.95, shin: 70, sss: 0.75 },
+  yolk:    { label: '流油蛋黄', col: '255,146,26', yld: 0.24, flow: 1.1, gloss: 0.85, shin: 52, sss: 0.6 },
+  magma:   { label: '岩浆', col: '255,92,18', yld: 0.18, flow: 1.25, gloss: 0.9, shin: 60, sss: 0.85 },
   twinkle: { label: '闪粉奶油', col: '255,238,250', yld: 0.55, flow: 0.85, gloss: 0.35, shin: 20, sss: 0.3, glitter: 1 }
 };
 
@@ -150,7 +152,7 @@ function edgeDist(x, y, P){ let m = 9; for (let i = 0, j = P.length - 1; i < P.l
   m = Math.min(m, Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t)); } return m; }
 // 裂块：大块先裂，小裂纹只在大块里面再分（碰到大裂缝就停，是 T 字口），不会几层网交叉成一团
 function buildCracks(def, seed){ const P = silhouette(def), r = rng(seed), all = [], sc = (def.crack || 1) * MAT[def.mat].chip, hard = 0.8 + 0.45 * (def.wax ?? 0.5); let prev = null;
-  [{ s: 0.5 * sc, th: [0.1, 0.12] }, { s: 0.25 * sc, th: [0.22, 0.12] }, { s: 0.135 * sc, th: [0.34, 0.16] }].forEach((L, lv) => {
+  [{ s: 0.46 * sc, th: [0.1, 0.12] }, { s: 0.2 * sc, th: [0.22, 0.12] }, { s: 0.095 * sc, th: [0.34, 0.16] }].forEach((L, lv) => {
     const seeds = [], grid = new Map(), n = Math.ceil(2 * EXT / L.s), m = L.s * 0.7, cur = [];
     for (let i = 0; i < n; i++) for (let j = 0; j < n; j++){ const x = -EXT + (i + 0.1 + 0.8 * r()) * L.s, y = -EXT + (j + 0.1 + 0.8 * r()) * L.s;
       if (!(def.inside(x, y) || def.inside(x + m, y) || def.inside(x - m, y) || def.inside(x, y + m) || def.inside(x, y - m))) continue;
@@ -234,7 +236,7 @@ function fleck(X, x, y, s, ang, el, col, nv){ const c = Math.cos(ang), sn = Math
 
 // ---------- 面团 ----------
 class Dough {
-  constructor(def, withCracks){ this.def = def; const m = this.m = MAT[def.mat]; const poly = silhouette(def), seg = poly.map((a, i) => [a, poly[(i + 1) % poly.length]]);
+  constructor(def, withCracks){ this.def = def; const m = this.m = def.mt ? Object.assign({}, MAT[def.mat], def.mt) : MAT[def.mat]; const poly = silhouette(def), seg = poly.map((a, i) => [a, poly[(i + 1) % poly.length]]);
     const P = this.P = new Float32Array(V * 2), Z = this.Z = new Float32Array(V), M = this.M = new Uint8Array(V), zmax = this.zmax = m.zmax * (def.z || 1);
     for (let j = 0; j < N1; j++) for (let i = 0; i < N1; i++){ const k = j * N1 + i, x = -EXT + i * HH, y = -EXT + j * HH; P[2 * k] = x; P[2 * k + 1] = y;
       if (def.inside(x, y)){ M[k] = 1; let d = 9; for (const s of seg) d = Math.min(d, segD(x, y, s[0], s[1])); if (def.hole) d = Math.min(d, Math.hypot(x - def.hole[0], y - def.hole[1]) - def.hole[2]); const t = Math.min(1, d / 0.42); Z[k] = zmax * Math.sqrt(t * (2 - t)); } }
@@ -506,7 +508,7 @@ class Dough {
   embedAt(s, wx, wy, ev){ if (!this.cctx) return; const [mx, my] = this.matAt(wx, wy); this.stampFlake(s, mx, my); this.embeds++; ev.embed++; }
 
   // 在遮罩上画裂缝：中间亮、两边暗的软线。渲染时按拉伸程度决定露出多宽
-  crack(c, ev){ c.done = true; this.cracks++; const X = this.mctx, o = DS / 2, lv = c.lv, sc = [1.3, 1, 0.75][lv], vk = [1, 0.9, 0.58][lv];
+  crack(c, ev){ c.done = true; this.cracks++; const X = this.mctx, o = DS / 2, lv = c.lv, sc = [1.3, 1, 0.75][lv], vk = [1, 0.95, 0.87][lv];
     X.globalCompositeOperation = 'lighten'; X.lineJoin = 'round'; X.lineCap = 'round';
     for (const [w, v0] of [[13, 45], [8.5, 105], [5, 175], [2.2, 255]]){ const v = Math.round(v0 * vk); X.beginPath(); c.poly.forEach((p, i) => i ? X.lineTo(o + p[0] * DPX, o + p[1] * DPX) : X.moveTo(o + p[0] * DPX, o + p[1] * DPX));
       X.closePath(); X.lineWidth = w * sc; X.strokeStyle = `rgb(${v},0,0)`; X.stroke(); }
@@ -572,8 +574,9 @@ const FS = '#ifdef GL_FRAGMENT_PRECISION_HIGH\n#define HP highp\n#else\n#define 
   'float lo=max(t0-0.12,0.03);float lip=smoothstep(lo,max(t0,lo+0.02),m.r)*(1.0-gap);float rim=smoothstep(max(t0-0.34,0.02),lo,m.r)*(1.0-lip)*(1.0-gap);' +
   'float bare=max(gap,m.g);float sink=m.g*smoothstep(0.04,0.33,m.r)*(1.0-gap)*0.25;' +
   // 缝越窄越黑（光照不进去），拉开了中间才看得清面团；壳的断口往缝里倒一个小斜面
-  'float deep=gap*(1.0-smoothstep(0.0,0.42,m.r-t0));vec2 gm=vec2(texture2D(uD,vT+vec2(0.0016,0.0)).r,texture2D(uD,vT+vec2(0.0,0.0016)).r)-m.r;' +
-  'vec3 dough=uDo;vec3 shell=bc*(1.0-0.14*rim*(1.0-m.g));shell=mix(shell,shell*0.55+dough*0.45,lip*0.4*(1.0-m.g));' +
+  'float op=smoothstep(0.22,0.6,w);float deep=gap*(1.0-smoothstep(0.0,0.3,m.r-t0))*op;vec2 gm=vec2(texture2D(uD,vT+vec2(0.0016,0.0)).r,texture2D(uD,vT+vec2(0.0,0.0016)).r)-m.r;' +
+  // 蜡壳裂开的地方会发白（应力发白）：刚裂的细缝是一道亮白线；被拉开了才看得到缝里的阴影
+  'vec3 dough=uDo;vec3 shell=bc*(1.0-0.1*rim*(1.0-m.g));shell=mix(shell,mix(vec3(1.0),dough,0.3),lip*0.6*(1.0-m.g));' +
   // 芯里拌的料（珍珠、闪粉、珍珠岩……）：只在露出面团的地方看得见
   // 芯里拌的料（珍珠、闪粉、珍珠岩……）：只在露出面团的地方看得见
   'vec3 base=mix(shell,dough,bare);vec4 ic=texture2D(uI,vT)*uMx.w;base=base*(1.0-ic.a*bare)+ic.rgb*bare;base=base*(1.0-cr.a)+cr.rgb;float soft=max(bare,cr.a);' +
@@ -592,7 +595,7 @@ const FS = '#ifdef GL_FRAGMENT_PRECISION_HIGH\n#define HP highp\n#else\n#define 
   // 面团：奶白透光、暗部偏暖；湿的芯（流心）有大片湿亮反光
   'float dw=clamp((nl+0.6)/1.6,0.0,1.0);vec3 sss=mix(mix(vec3(0.86,0.79,0.77),vec3(0.95,0.87,0.83),uK.z),vec3(1.0),dw);' +
   'vec3 litD=base*(0.8+0.25*dw)*sss*(1.0-(1.0-vA)*0.5)+uK.y*fr*1.2+(box*0.45+hot*0.7)*uK.x*0.75+box*0.02;' +
-  'vec3 col=mix(litS,litD,soft)*(1.0-0.22*sink*(1.0-cr.a))*mix(vec3(1.0),vec3(0.36,0.3,0.31),deep*0.85*(1.0-cr.a));' +
+  'vec3 col=mix(litS,litD,soft)*(1.0-0.22*sink*(1.0-cr.a))*mix(vec3(1.0),vec3(0.36,0.3,0.31),deep*0.75*(1.0-cr.a));' +
   // 闪粉：一粒粒的闪点，面一动（法线变了）就换一批亮，自己也会慢慢闪
   'if(uMx.x>0.0){HP vec2 gc=floor(vT*260.0);float gh=hs(gc);float tw=fract(gh*7.31+n.x*2.1+n.y*2.9+uMx.z*(0.25+0.5*gh));' +
   'col+=smoothstep(0.88,1.0,tw)*step(0.4,gh)*uMx.x*smoothstep(0.05,0.4,ic.a)*bare*mix(vec3(1.0),ic.rgb/max(ic.a,0.01),0.35)*1.7;}' +
@@ -728,9 +731,9 @@ const Snd = { on: true, c: null, px: 0, pm: 1,
     o.connect(gn); this.out(gn); o.start(t); o.stop(t + d + 0.03); },
   squish(rate, tone){ if (!this.c || !isFinite(rate)) return; const t = this.c.currentTime, g = this.on ? Math.min(0.36, rate * 0.3) : 0;
     this.lg.gain.setTargetAtTime(g, t, 0.04); this.lf.frequency.setTargetAtTime(150 + Math.min(1, rate) * 620 * tone, t, 0.05); },
-  crack(def, lv, n){ if (!this.ok()) return; const t = this.c.currentTime;
+  crack(def, lv, n, fresh = 0.5){ if (!this.ok()) return; const t = this.c.currentTime;
     const C = [{ f: 0.55, g: 0.95, d0: 0.01, d1: 0.04, per: 7, sp: 0.05 }, { f: 0.85, g: 0.62, d0: 0.006, d1: 0.024, per: 4, sp: 0.045 }, { f: 1.3, g: 0.4, d0: 0.003, d1: 0.013, per: 2, sp: 0.04 }][lv];
-    const hard = def.wax ?? 0.5, k = Math.min(44, Math.round(n * C.per)), sp = C.sp * Math.sqrt(Math.min(5, n)), cs = 0.7 + hard * 0.4, pp = def.pitch * this.pm;
+    const hard = def.wax ?? 0.5, k = Math.min(44, Math.round(n * C.per)), sp = C.sp * Math.sqrt(Math.min(5, n)), cs = (0.7 + hard * 0.4) * (0.72 + 0.55 * fresh), pp = def.pitch * this.pm * (0.94 + 0.12 * fresh);
     // 断开的那一瞬间：极短的一下“咔”（什么频率都有），硬壳的板子再“叮”地振一下
     if (lv < 2){ this.grain(t, 2200 + 1200 * hard, 0.5, (0.75 - lv * 0.25) * cs, 0.0025, 'highpass'); this.tone(t, 260 - lv * 60, 90, 0.14 - lv * 0.05, 0.05);
       if (hard > 0.6) this.grain(t + 0.001, pp * (0.85 + Math.random() * 0.3), 16, 0.22 * (hard - 0.4) * (1 - lv * 0.4), 0.035); }
@@ -853,8 +856,9 @@ class Stage {
     if (ev.touch) Snd.tap();
     if (ev.snap > 0.03){ Snd.snap(def, ev.snap * 3); buzz(20); if (!reduced) this.shake = Math.min(6, 2 + ev.snap * 12);
       if (this.t - this.lastSay > 0.5) this.say(ev.snap > 0.12 ? '咔嚓！' : '咔', ev.snap > 0.12 ? 34 : 26); }
-    for (let lv = 0; lv < 3; lv++) if (ev.c[lv]) Snd.crack(def, lv, ev.c[lv]);
-    if (ev.c[0]) buzz(10); else if (ev.c[1] > 1) buzz(5);
+    const fresh = 1 - Math.min(1, d.crazed || 0); // 头几下壳最完整，裂得最响最脆
+    for (let lv = 0; lv < 3; lv++) if (ev.c[lv]) Snd.crack(def, lv, ev.c[lv], fresh);
+    if (ev.c[0]) buzz(Math.round(8 + 10 * fresh)); else if (ev.c[1] > 1) buzz(5); else if (ev.c[2] > 2) buzz(3);
     if (ev.peel){ Snd.peel(def, ev.peel); buzz(4); }
     if (ev.embed){ Snd.embed(def, ev.embed); buzz(6); }
     const n = Math.min(6, Math.floor(ev.crk / dt * 0.05 + Math.random())); if (n > 0 && F.length) Snd.crinkle(def, n, ev.fine);

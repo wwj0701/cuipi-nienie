@@ -10,6 +10,7 @@ function pumpThumbs(){ const t0 = performance.now(); while (thumbQ.length && per
   if (thumbQ.length) requestAnimationFrame(pumpThumbs); else thumbBusy = false; }
 const $ = id => document.getElementById(id);
 const byId = Object.fromEntries(ITEMS.map(d => [d.id, d]));
+for (const [o, n] of Object.entries(window.CP_ALIAS || {})) if (!byId[o] && byId[n]) byId[o] = byId[n]; // 下架的旧款换成新款（老链接、老篮子还能用）
 const MIN_PRICE = Math.min(...ITEMS.map(d => d.price));
 const MC = { dough:'#ffb547', mochi:'#ff9ec4', cloud:'#6cc0ff', crust:'#c27a3e', frost:'#2fd3ae', slime:'#8f6bff' };
 const GI = {
@@ -41,7 +42,7 @@ function toast(msg){ const t = $('toast'); t.textContent = msg; t.hidden = false
 function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e){} }
 function clean(){
   if (typeof S.coins !== 'number' || !isFinite(S.coins)) S.coins = 120;
-  const b = {}; for (const k in S.basket || {}) if (byId[k] && S.basket[k] > 0) b[k] = Math.min(9, S.basket[k] | 0); S.basket = b;
+  const b = {}; for (const k in S.basket || {}) if (byId[k] && S.basket[k] > 0) b[byId[k].id] = Math.min(9, (b[byId[k].id] || 0) + (S.basket[k] | 0)); S.basket = b;
   S.queue = Array.isArray(S.queue) ? S.queue.filter(q => q && byId[q.id]) : []; S.qi = Math.max(0, Math.min(S.qi | 0, S.queue.length - 1));
   if (S.queue.length && S.queue.every(q => q.done)){ S.queue = []; S.qi = 0; }
   if (!BAGS[S.bag]) S.bag = 'clear';
@@ -51,7 +52,7 @@ function clean(){
   S.friends = Array.isArray(S.friends) ? S.friends.filter(f => f && typeof f.id === 'string').map(f => ({ id: f.id, name: clip(f.name) || '好友' })).slice(-60) : [];
   S.used = Array.isArray(S.used) ? S.used.filter(u => typeof u === 'string').slice(-200) : [];
   if (!S.share || typeof S.share !== 'object') S.share = { day: '', n: 0 };
-  S.unlocked = Array.isArray(S.unlocked) ? S.unlocked.filter(id => byId[id]) : [];
+  S.unlocked = Array.isArray(S.unlocked) ? S.unlocked.filter(id => byId[id]).map(id => byId[id].id) : [];
   S.played = S.played | 0; S.best = S.best | 0; S.thanked = !!S.thanked; if (typeof S.giftDay !== 'string') S.giftDay = ''; }
 const cost = () => Object.entries(S.basket).reduce((s, [k, n]) => s + byId[k].price * n, 0);
 const count = () => Object.values(S.basket).reduce((s, n) => s + n, 0);
@@ -211,11 +212,11 @@ function buyUnlock(id){ const d = byId[id]; if (!d || !locked(d) || S.coins < d.
 // ---- 货架 ----
 function buildShop(){
   const mats = [...new Set(ITEMS.map(d => d.mat))];
-  $('seg').innerHTML = [['all', '全部'], ['yam', '🍠 红薯'], ['fill', '💥 爆浆'], ['mix', '✨ 夹心料'], ['cute', '🐰 可爱款'], ...mats.map(m => [m, MAT[m].label])].map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${k === filter}">${l}</button>`).join('');
+  $('seg').innerHTML = [['all', '全部'], ['yam', '🍠 红薯'], ['fill', '💥 爆浆'], ['mix', '✨ 夹心料'], ['idea', '🧪 创意款'], ...mats.map(m => [m, MAT[m].label])].map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${k === filter}">${l}</button>`).join('');
   $('seg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; filter = b.dataset.k; applyFilter(); });
   const grid = $('grid');
   grid.innerHTML = ITEMS.map(d => { const mx = mixOf(d);
-    return `<article class="card" data-id="${d.id}" data-mat="${d.mat}" data-fill="${d.fill ? 1 : ''}" data-mix="${mx.length ? 1 : ''}" data-yam="${d.yam ? 1 : ''}" data-cute="${d.cute ? 1 : ''}" style="--tint:${d.tint}">
+    return `<article class="card" data-id="${d.id}" data-mat="${d.mat}" data-fill="${d.fill ? 1 : ''}" data-mix="${mx.length ? 1 : ''}" data-yam="${d.yam ? 1 : ''}" data-idea="${d.idea ? 1 : ''}" style="--tint:${d.tint}">
     <button class="pick" type="button" aria-label="把一颗${d.name}装进篮子"><canvas></canvas><span class="badge num" hidden></span>${d.lock ? '<span class="lockcap">🔒 隐藏款</span>' : ''}</button>
     <div class="meta">
       <div class="row1"><h3>${d.name}</h3><span class="price num">${d.price}<small>币</small></span></div>
@@ -236,18 +237,18 @@ function buildShop(){
   const paint = () => grid.querySelectorAll('.card').forEach(c => { if (c.offsetParent) drawThumb(c.querySelector('canvas'), byId[c.dataset.id]); });
   let t = 0, lastW = 0; new ResizeObserver(() => { const w = grid.clientWidth; if (w === lastW) return; lastW = w; clearTimeout(t); t = setTimeout(paint, 80); }).observe(grid);
   const fills = ITEMS.filter(d => d.fill).length, mixes = ITEMS.filter(d => mixOf(d).length).length;
-  $('eyebrow').textContent = `新到流心烤红薯 · ${ITEMS.length} 颗 · ${fills} 颗会爆浆 · ${mixes} 颗有夹心料`;
+  $('eyebrow').textContent = `新到咸鸭蛋 · 焦糖布蕾 · 紫晶洞 · ${ITEMS.length} 颗 · ${fills} 颗会爆浆 · ${mixes} 颗有夹心料`;
   applyFilter(); }
 
 function applyFilter(){
   $('seg').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === filter));
   $('segNote').textContent = filter === 'all' ? '全都捏哪儿留哪儿、不回弹。芯按店里的叫法分七种：泥感绵密、胶感拉丝、超软蓬松、水感化开、丝滑细腻、麦芽糖黏糊、流心软糯。'
     : filter === 'yam' ? '网上最火的那种：紫红的薯皮一捏裂成一大块一大块，橙红的流心从裂缝里鼓出来，一直捏会整根爆浆。'
-    : filter === 'cute' ? '带小脸的小动物和娃娃。'
+    : filter === 'idea' ? '不是吃的，但摸起来、听起来都像真东西：一敲就开的晶洞石头、冻着气泡的老冰、透着岩浆的火山石、晒裂的泥块、刷了三十层蜡的黄油脆皮。'
     : filter === 'fill' ? '一直捏，越捏越鼓，壳一破里面的馅“噗”地爆出一大坨。套个袋子捏，馅会糊满袋子。'
     : filter === 'mix' ? '面团里塞了料：珍珠、黑糖珍珠、泡沫粒、闪粉、星星亮片、珍珠岩。壳捏开了，珍珠会从裂缝里挤出来蹦到桌上，泡沫粒一捏就噗噗响，珍珠岩越捏越沙。'
     : `${MAT[filter].label}：${MAT[filter].feel}`;
-  $('grid').querySelectorAll('.card').forEach(c => { const show = filter === 'all' || (filter === 'fill' ? !!c.dataset.fill : filter === 'mix' ? !!c.dataset.mix : filter === 'yam' ? !!c.dataset.yam : filter === 'cute' ? !!c.dataset.cute : c.dataset.mat === filter); c.hidden = !show;
+  $('grid').querySelectorAll('.card').forEach(c => { const show = filter === 'all' || (filter === 'fill' ? !!c.dataset.fill : filter === 'mix' ? !!c.dataset.mix : filter === 'yam' ? !!c.dataset.yam : filter === 'idea' ? !!c.dataset.idea : c.dataset.mat === filter); c.hidden = !show;
     const cv = c.querySelector('canvas'); if (show && !cv.dataset.p){ cv.dataset.p = 1; drawThumb(cv, byId[c.dataset.id]); } }); }
 
 function change(id, k){ if (k > 0 && locked(byId[id])) return; const n = Math.max(0, Math.min(9, (S.basket[id] || 0) + k));
