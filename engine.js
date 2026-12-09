@@ -134,7 +134,12 @@ const FILL = {
   marsh:   { label: '拉丝棉花糖', col: '255,253,248', yld: 0.5, flow: 0.85, gloss: 0.42, shin: 24, sss: 0.45 },
   honey:   { label: '蜂蜜', col: '236,146,16', yld: 0.08, flow: 1.5, gloss: 0.96, shin: 70, sss: 0.9 },
   fizz:    { label: '紫色泡泡', col: '164,92,236', yld: 0.4, flow: 0.95, gloss: 0.5, shin: 30, sss: 0.4, glitter: 1 },
-  caramel: { label: '海盐焦糖', col: '224,136,36', yld: 0.14, flow: 1.3, gloss: 0.92, shin: 60, sss: 0.75 }
+  caramel: { label: '海盐焦糖', col: '224,136,36', yld: 0.14, flow: 1.3, gloss: 0.92, shin: 60, sss: 0.75 },
+  mascarpone:{ label: '马斯卡彭奶酪', col: '255,248,232', yld: 0.58, flow: 0.85, gloss: 0.3, shin: 18, sss: 0.3, bits: ['120,70,36'] },
+  icecream:{ label: '草莓冰淇淋', col: '255,162,186', yld: 0.5, flow: 0.8, gloss: 0.25, shin: 16, sss: 0.4, bits: ['206,28,62', '255,232,238'] },
+  redbean: { label: '蜜红豆沙', col: '112,28,36', yld: 0.4, flow: 1.0, gloss: 0.5, shin: 30, sss: 0.15, bits: ['66,8,16', '150,46,56'] },
+  passion: { label: '百香果肉', col: '255,184,22', yld: 0.14, flow: 1.35, gloss: 0.88, shin: 60, sss: 0.6, bits: ['26,16,8', '50,32,12'] },
+  jelly:   { label: '晶冻', col: '120,214,255', yld: 0.3, flow: 1.0, gloss: 0.92, shin: 70, sss: 0.75, glitter: 1 }
 };
 
 // 芯里拌的料：只有壳裂开、掉皮、揉开的地方才露出来（越捏越能发现里面藏着什么）
@@ -1470,7 +1475,7 @@ function forget(id){ bodyCache.delete(id); bodyPix.delete(id); }
 // 捏捏等级：捏完一颗攒经验，升级送捏币、解锁新款 / 袋子 / 特效、换称号（网页版和小游戏共用这一套）
 const GOLDS = ['255,206,72', '255,226,128', '232,170,40'];
 const LV = {
-  need: n => 40 + 30 * (n - 1),   // 从 n 级升到 n+1 级要的经验
+  need: n => 120 + 110 * (n - 1),   // 从 n 级升到 n+1 级要的经验：一颗大约 50 经验，捏 2～3 颗到 Lv.2，约 100 颗到 Lv.10
   of(xp){ xp = Math.max(0, xp | 0); let lv = 1; while (xp >= LV.need(lv) && lv < 99){ xp -= LV.need(lv); lv++; } return { lv, cur: xp, need: LV.need(lv), pct: xp / LV.need(lv) }; },
   TITLES: [[1, '捏捏新手'], [3, '捏捏学徒'], [5, '酥皮能手'], [7, '爆浆达人'], [10, '脆皮大师'], [15, '捏捏宗师']],
   title(lv){ let t = ''; for (const [k, s] of LV.TITLES) if (lv >= k) t = s; return t; },

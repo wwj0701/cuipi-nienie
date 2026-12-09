@@ -23,7 +23,7 @@ const GI = {
 let gest = 'poke';
 const KEY = 'cpnn-v2';
 let S = { coins: 120, basket: {}, queue: [], qi: 0, bag: 'clear',
-  me: null, from: null, thanked: false, friends: [], used: [], share: { day: '', n: 0 }, giftDay: '', unlocked: [], played: 0, best: 0, ad: { day: '', n: 0 }, adLock: {} };
+  me: null, from: null, thanked: false, friends: [], used: [], share: { day: '', n: 0 }, giftDay: '', unlocked: [], played: 0, best: 0, ad: { day: '', n: 0 }, adLock: {}, sign: { c: 0, last: '' } };
 let stage = null, run = { n: 0, coins: 0 }, gift = '', filter = 'all', inbox = null, lastRun = null, pv = null;
 
 // ---- 小工具 ----
@@ -33,6 +33,9 @@ const rid = n => Array.from({ length: n }, () => '23456789abcdefghijkmnpqrstuvwx
 const today = () => { const t = new Date(); return `${t.getFullYear()}-${t.getMonth() + 1}-${t.getDate()}`; };
 const shareLeft = () => S.share.day === today() ? Math.max(0, 3 - S.share.n) : 3;
 const giftFree = () => S.giftDay !== today();
+// 每日签到：累计 7 天一轮，断了不清零（和小游戏同一张表，第 7 天网页版送 150）
+const SIGN = [20, 30, 40, 50, 60, 80, 150];
+const signed = () => S.sign.last === today();
 const coarse = () => matchMedia('(pointer:coarse)').matches;
 const locked = d => !!d.lock && !S.unlocked.includes(d.id) && S.friends.length < d.lock.friends;
 // 捏捏等级
@@ -49,6 +52,7 @@ function toast(msg){ const t = $('toast'); t.textContent = msg; t.hidden = false
 function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e){} }
 function clean(){
   if (typeof S.coins !== 'number' || !isFinite(S.coins)) S.coins = 120;
+  if (!S.sign || typeof S.sign !== 'object' || !(S.sign.c >= 0)) S.sign = { c: 0, last: '' };
   const b = {}; for (const k in S.basket || {}) if (byId[k] && S.basket[k] > 0) b[byId[k].id] = Math.min(9, (b[byId[k].id] || 0) + (S.basket[k] | 0)); S.basket = b;
   S.queue = Array.isArray(S.queue) ? S.queue.filter(q => q && byId[q.id]) : []; S.qi = Math.max(0, Math.min(S.qi | 0, S.queue.length - 1));
   if (S.queue.length && S.queue.every(gone)){ S.queue = []; S.qi = 0; }
@@ -70,7 +74,7 @@ const left = () => S.queue.filter(q => !gone(q)).length;
 const bars = n => [1, 2, 3, 4, 5].map(i => `<i class="${i <= n ? 'f' : ''}"></i>`).join('');
 const matTag = d => `<span class="mtag"><i class="mdot" style="--mc:${MC[d.mat]}"></i>${MAT[d.mat].label}</span>`;
 
-function coinsUI(){ $('coinChip').textContent = S.coins; }
+function coinsUI(){ $('coinChip').textContent = S.coins; $('coinBtn').classList.toggle('dot', !signed()); }
 function lvUI(){ const o = LV.of(S.xp);
   $('lvNum').innerHTML = `<small>Lv</small>${o.lv}`; $('lvTitle').textContent = LV.title(o.lv); $('lvXp').textContent = `${o.cur} / ${o.need} 经验`;
   $('lvFill').style.width = (o.pct * 100).toFixed(1) + '%'; $('lvNext').textContent = `升到 Lv.${o.lv + 1}：${rewardText(LV.rewards(o.lv + 1, ITEMS))}`; }
@@ -216,6 +220,9 @@ const openModals = () => [...document.querySelectorAll('.modal')].filter(m => !m
 function openEarn(){ renderEarn(); openModal('earn'); }
 function renderEarn(){
   $('meName').value = S.me.name; $('earnCoins').textContent = S.coins;
+  { const on = signed(), v = SIGN[S.sign.c % 7];
+    $('signNote').innerHTML = on ? `今天签过了，已经累计 <b>${S.sign.c}</b> 天。明天送 <b>${v}</b> 捏币。` : `今天是这一轮第 <b>${S.sign.c % 7 + 1}</b> 天，送 <b>${v}</b> 捏币。累计签满 7 天一轮，断了也不清零。`;
+    $('signBtn').disabled = on; $('signBtn').textContent = on ? '明天再来' : `签到 +${v} 捏币`; }
   $('friendNote').innerHTML = S.friends.length ? `已经有 <b>${S.friends.length}</b> 位好友来捏过：${S.friends.slice(-8).map(f => `<span class="chip">${esc(f.name)}</span>`).join('')}`
     : '还没有好友来捏过。发个链接或者海报到群里试试。';
   $('adBlk').hidden = !AD.on;
@@ -242,6 +249,8 @@ function watchAd(id){ if (!AD.on || adBusy) return; if (!adLeft()){ toast('今�
       if (n >= adNeed(d)){ S.unlocked.push(d.id); toast(`「${d.name}」解锁了，去货架上找它`); } else toast(`再看 ${adNeed(d) - n} 次就解锁「${d.name}」`); }
     else { S.coins += AD.coins; toast(`+${AD.coins} 捏币`); }
     save(); coinsUI(); renderEarn(); renderShop(); Snd.coin(); }); }
+function doSign(){ if (signed()) return; const v = SIGN[S.sign.c % 7]; S.sign = { c: S.sign.c + 1, last: today() }; S.coins += v; gift = '';
+  save(); coinsUI(); renderEarn(); renderShop(); Snd.init(); Snd.coin(); toast(`签到 +${v} 捏币`); }
 function buyUnlock(id){ const d = byId[id]; if (!d || !locked(d) || S.coins < d.lock.coins) return;
   S.coins -= d.lock.coins; S.unlocked.push(id); save(); coinsUI(); renderEarn(); renderShop(); Snd.init(); Snd.coin(); toast(`「${d.name}」解锁了，去货架上找它`); }
 
@@ -273,7 +282,7 @@ function buildShop(){
   const paint = () => grid.querySelectorAll('.card').forEach(c => { if (c.offsetParent) drawThumb(c.querySelector('canvas'), byId[c.dataset.id]); });
   let t = 0, lastW = 0; new ResizeObserver(() => { const w = grid.clientWidth; if (w === lastW) return; lastW = w; clearTimeout(t); t = setTimeout(paint, 80); }).observe(grid);
   const fills = ITEMS.filter(d => d.fill).length, mixes = ITEMS.filter(d => mixOf(d).length).length;
-  $('eyebrow').innerHTML = `<b>全新</b>捏捏等级 · ${ITEMS.filter(d => d.nu).length} 款新品 · 共 ${ITEMS.length} 款`;
+  $('eyebrow').innerHTML = `<b>上新</b>${ITEMS.filter(d => d.nu).length} 款新品 · 共 ${ITEMS.length} 款`;
   applyFilter(); }
 
 function applyFilter(){
@@ -294,7 +303,7 @@ function change(id, k){ if (k > 0 && (locked(byId[id]) || lvLocked(byId[id]))) r
   if (k > 0){ Snd.init(); Snd.add(); } renderShop(); save(); }
 
 function renderShop(){
-  if (S.coins < MIN_PRICE && !left() && !count()){ S.coins += 60; gift = '捏币用完了，店里送你 60 捏币。'; save(); }
+  if (S.coins < MIN_PRICE && !left() && !count()) gift = '捏币不够了，点右上角的捏币去签到、晒战绩赚。';
   for (const id in S.basket) if (locked(byId[id]) || lvLocked(byId[id])) delete S.basket[id];
   coinsUI(); lvUI();
   document.querySelectorAll('.card').forEach(c => { const n = S.basket[c.dataset.id] || 0, d = byId[c.dataset.id], lk = lvLocked(d); c.classList.toggle('on', n > 0); c.classList.toggle('locked', locked(d)); c.classList.toggle('lvl', lk);
@@ -448,6 +457,7 @@ function start(saved){
   $('invCopy').addEventListener('click', () => sendLink(`${S.me.name} 请你来捏脆皮捏捏，咔嚓一声超解压！第一次来送 60 捏币：`, L.invite(), () => {}));
   $('lockList').addEventListener('click', e => { const b = e.target.closest('[data-buy]'); if (b) buyUnlock(b.dataset.buy); const a = e.target.closest('[data-ad]'); if (a) watchAd(a.dataset.ad); });
   $('adBtn').addEventListener('click', () => watchAd(null));
+  $('signBtn').addEventListener('click', doSign);
   $('pvShare').addEventListener('click', posterShare);
   $('pvCopy').addEventListener('click', () => pv && copyText(pv.text + pv.url).then(ok => ok ? toast('链接已复制，去微信粘贴发给好友') : showLink(pv.text + pv.url)));
   $('soundBtn').addEventListener('click', e => { Snd.on = !Snd.on; Snd.init(); const b = e.currentTarget;

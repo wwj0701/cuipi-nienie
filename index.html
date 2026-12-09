@@ -212,6 +212,7 @@ main{max-width:1080px;margin:0 auto;padding:0 20px 170px}
 .coinbtn:active{transform:scale(.95)}
 .coinbtn .plus{width:18px;height:18px;margin-left:2px;border-radius:50%;background:#e8e8ed;color:var(--ink);display:grid;place-items:center;font:700 14px/1 var(--num)}
 .coinbtn.bump{animation:bump .9s var(--ease)}
+.coinbtn{position:relative}.coinbtn.dot::after{content:"";position:absolute;right:1px;top:1px;width:8px;height:8px;border-radius:50%;background:var(--accent,#ff2d55);box-shadow:0 0 0 2px #fff}
 @keyframes bump{20%{transform:scale(1.28)}45%{transform:scale(.94)}70%{transform:scale(1.08)}}
 .pink{background:var(--accent)!important;color:#fff}
 .inbox{box-shadow:0 0 0 2px var(--accent),0 18px 34px -22px var(--accent);animation:up2 .5s var(--ease)}
@@ -288,7 +289,7 @@ main{max-width:1080px;margin:0 auto;padding:0 20px 170px}
 .chip{display:inline-block;margin:2px 4px 0 0;padding:1px 8px;border-radius:999px;background:var(--bg);color:var(--ink);font-size:12px;font-weight:600}
 .btns{display:flex;gap:8px;flex-wrap:wrap}
 .btns>*{text-decoration:none;color:inherit}
-.btns>.pink{color:#fff}
+.btns>.pink,.btns>.primary{color:#fff}
 .lks{display:grid;gap:8px}
 .lk{display:flex;align-items:center;gap:12px}
 .lk canvas{width:52px;height:52px;border-radius:14px;background:var(--bg);flex:none}
@@ -420,6 +421,7 @@ main{max-width:1080px;margin:0 auto;padding:0 20px 170px}
   <div class="panel">
     <header class="ph"><h2 id="earnTitle">赚捏币</h2><span class="pill num"><i class="coin"></i><span id="earnCoins">0</span></span><button class="round x" type="button" data-close aria-label="关闭"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
     <label class="me"><span>我的昵称</span><input id="meName" maxlength="8" autocomplete="off" spellcheck="false"><small>好友收到链接会看到这个名字</small></label>
+    <section class="blk"><h3>每日签到<span class="tgc">7 天一轮</span></h3><p id="signNote"></p><div class="btns"><button class="primary" id="signBtn" type="button">签到</button></div></section>
     <section class="blk hot">
       <h3>邀好友来捏<span class="tgc">两个人都有</span></h3>
       <p>好友点你的链接<b>第一次</b>来，送 Ta <b>60</b> 捏币；Ta 捏完第一颗给你发回礼链接，你点开得 <b>40</b>。</p>
