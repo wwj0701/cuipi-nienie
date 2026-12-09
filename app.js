@@ -1,7 +1,7 @@
 // 店铺流程：按手感挑货 → 装篮子 → 开捏（可以套不同的手作袋）→ 捏酥了返捏币
 // 裂变：邀请链接 · 回礼 · 送好友一颗 · 发起挑战 · 晒战绩海报。没有服务器，账都记在这台手机的浏览器里
 (function(){
-const ITEMS = window.CP_ITEMS, { Stage, Snd, drawThumb: drawNow, thumb, MAT, GEST, CORE, MAT_CORE, FILL, BAGS, mixOf, hash } = window.CP;
+const ITEMS = window.CP_ITEMS, { Stage, Snd, drawThumb: drawNow, thumb, MAT, GEST, CORE, MAT_CORE, FILL, BAGS, mixOf, hash, LV } = window.CP;
 const coreOf = d => CORE[d.core || MAT_CORE[d.mat]], fillOf = d => d.fill ? FILL[d.fill.kind] : null;
 // 缩略图要现场渲染，一帧只画一张，免得一打开页面卡住
 const thumbQ = []; let thumbBusy = false;
@@ -35,6 +35,11 @@ const shareLeft = () => S.share.day === today() ? Math.max(0, 3 - S.share.n) : 3
 const giftFree = () => S.giftDay !== today();
 const coarse = () => matchMedia('(pointer:coarse)').matches;
 const locked = d => !!d.lock && !S.unlocked.includes(d.id) && S.friends.length < d.lock.friends;
+// 捏捏等级
+const lvNow = () => LV.of(S.xp).lv;
+const lvLocked = d => !!d.lv && lvNow() < d.lv;
+const bagLocked = k => (BAGS[k].lv || 0) > lvNow();
+const rewardText = r => [r.title ? `称号「${r.title}」` : '', r.items.length ? `解锁${r.items.map(d => `「${d.name}」`).join('')}` : '', ...r.perks.map(p => p[2]), `+${r.coins} 捏币`].filter(Boolean).join(' · ');
 let toastT = 0;
 // 用过了：捏过一下就算（只要按到过这一颗），完全捏碎也算
 function gone(q){ return !!(q && (q.used || q.done)); }
@@ -57,7 +62,8 @@ function clean(){
   S.unlocked = Array.isArray(S.unlocked) ? S.unlocked.filter(id => byId[id]).map(id => byId[id].id) : [];
   if (!S.ad || typeof S.ad !== 'object' || typeof S.ad.day !== 'string') S.ad = { day: '', n: 0 }; S.ad.n = S.ad.n | 0;
   const al = {}; if (S.adLock && typeof S.adLock === 'object') for (const k in S.adLock) if (byId[k] && byId[k].lock) al[byId[k].id] = S.adLock[k] | 0; S.adLock = al;
-  S.played = S.played | 0; S.best = S.best | 0; S.thanked = !!S.thanked; if (typeof S.giftDay !== 'string') S.giftDay = ''; }
+  S.met = Array.isArray(S.met) ? S.met.filter(id => byId[id]).map(id => byId[id].id).slice(-300) : [];
+  S.played = S.played | 0; LV.init(S); if ((BAGS[S.bag].lv || 0) > LV.of(S.xp).lv) S.bag = 'clear'; S.best = S.best | 0; S.thanked = !!S.thanked; if (typeof S.giftDay !== 'string') S.giftDay = ''; }
 const cost = () => Object.entries(S.basket).reduce((s, [k, n]) => s + byId[k].price * n, 0);
 const count = () => Object.values(S.basket).reduce((s, n) => s + n, 0);
 const left = () => S.queue.filter(q => !gone(q)).length;
@@ -65,6 +71,13 @@ const bars = n => [1, 2, 3, 4, 5].map(i => `<i class="${i <= n ? 'f' : ''}"></i>
 const matTag = d => `<span class="mtag"><i class="mdot" style="--mc:${MC[d.mat]}"></i>${MAT[d.mat].label}</span>`;
 
 function coinsUI(){ $('coinChip').textContent = S.coins; }
+function lvUI(){ const o = LV.of(S.xp);
+  $('lvNum').innerHTML = `<small>Lv</small>${o.lv}`; $('lvTitle').textContent = LV.title(o.lv); $('lvXp').textContent = `${o.cur} / ${o.need} 经验`;
+  $('lvFill').style.width = (o.pct * 100).toFixed(1) + '%'; $('lvNext').textContent = `升到 Lv.${o.lv + 1}：${rewardText(LV.rewards(o.lv + 1, ITEMS))}`; }
+function openLv(){ const o = LV.of(S.xp), l0 = Math.max(2, o.lv - 1), l1 = Math.max(l0 + 7, 10), rows = [];
+  for (let l = l0; l <= l1; l++) rows.push(`<li class="${o.lv >= l ? 'got' : ''}${l === o.lv + 1 ? ' next' : ''}"><span class="lvn num">Lv.${l}</span><span>${esc(rewardText(LV.rewards(l, ITEMS)))}</span>${o.lv >= l ? CHECK_I : ''}</li>`);
+  $('lvHead').textContent = `Lv.${o.lv} ${LV.title(o.lv)} · ${o.cur} / ${o.need} 经验`; $('lvRoad').innerHTML = rows.join(''); openModal('lvM'); }
+const CHECK_I = '<svg class="ck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 
 // ---- 裂变链接：邀请 / 回礼 / 送一颗 / 挑战。带个短签名，手改链接里的数字就不认 ----
 const SALT = 'cpnn·捏一下';
@@ -145,7 +158,7 @@ function poster({ d, st, img, imgs, url, head, sub, tags }){
   const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, tint); bg.addColorStop(1, '#fff4f7'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
   rr(g, 48, 48, W - 96, H - 96, 56); g.fillStyle = '#fff'; g.fill();
   g.textBaseline = 'alphabetic'; g.textAlign = 'left'; g.fillStyle = '#ff4f7b'; g.font = `900 34px ${F}`; g.fillText('脆皮捏捏铺', 104, 134);
-  g.textAlign = 'right'; g.fillStyle = '#6e6e73'; g.font = `500 28px ${F}`; g.fillText(`来自 ${S.me.name}`, W - 104, 134);
+  g.textAlign = 'right'; g.fillStyle = '#6e6e73'; g.font = `500 28px ${F}`; g.fillText(`Lv.${lvNow()} ${LV.title(lvNow())} · ${S.me.name}`, W - 104, 134);
   // 标题自带断行（\n），太长就把字缩小，最多两行
   g.textAlign = 'left'; g.fillStyle = '#1d1d1f'; let fs = 64, lines;
   do { g.font = `900 ${fs}px ${F}`; lines = head.split('\n').flatMap(seg => wrap(g, seg, W - 208)); fs -= 4; } while (lines.length > 2 && fs >= 44);
@@ -234,13 +247,12 @@ function buyUnlock(id){ const d = byId[id]; if (!d || !locked(d) || S.coins < d.
 
 // ---- 货架 ----
 function buildShop(){
-  const mats = [...new Set(ITEMS.map(d => d.mat))];
-  $('seg').innerHTML = [['all', '全部'], ['nu', '新款'], ['yam', '红薯'], ['fill', '爆浆'], ['mix', '夹心料'], ['idea', '创意款'], ...mats.map(m => [m, MAT[m].label])].map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${k === filter}">${l}</button>`).join('');
+  $('seg').innerHTML = [['all', '全部'], ['nu', '新品'], ['fill', '爆浆'], ['sweet', '甜点'], ['fruit', '水果'], ['snack', '小吃'], ['idea', '创意']].map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${k === filter}">${l}</button>`).join('');
   $('seg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; filter = b.dataset.k; applyFilter(); });
   const grid = $('grid');
   grid.innerHTML = ITEMS.map(d => { const mx = mixOf(d);
-    return `<article class="card" data-id="${d.id}" data-mat="${d.mat}" data-fill="${d.fill ? 1 : ''}" data-mix="${mx.length ? 1 : ''}" data-yam="${d.yam ? 1 : ''}" data-idea="${d.idea ? 1 : ''}" data-nu="${d.nu ? 1 : ''}" style="--tint:${d.tint}">
-    <button class="pick" type="button" aria-label="把一颗${d.name}装进篮子"><canvas></canvas><span class="badge num" hidden></span>${d.lock ? '<span class="lockcap">隐藏款</span>' : d.nu ? '<span class="lockcap newcap">新款</span>' : ''}</button>
+    return `<article class="card" data-id="${d.id}" data-mat="${d.mat}" data-fill="${d.fill ? 1 : ''}" data-mix="${mx.length ? 1 : ''}" data-cat="${d.cat}" data-nu="${d.nu ? 1 : ''}" style="--tint:${d.tint}">
+    <button class="pick" type="button" aria-label="把一颗${d.name}装进篮子"><canvas></canvas><span class="badge num" hidden></span>${d.lock ? '<span class="lockcap">隐藏款</span>' : d.nu ? '<span class="lockcap newcap">新品</span>' : ''}${d.lv ? `<span class="lockcap lvcap" hidden>Lv.${d.lv} 解锁</span>` : ''}</button>
     <div class="meta">
       <div class="row1"><h3>${d.name}</h3><span class="price num">${d.price}<small>币</small></span></div>
       <p class="matline"><i class="mdot" style="--mc:${MC[d.mat]}"></i>${MAT[d.mat].label}<span>${MAT[d.mat].feel}</span></p>
@@ -250,40 +262,43 @@ function buildShop(){
       <div class="row2">
         <div class="meters"><span class="meter">脆 ${bars(d.crisp)}</span><span class="meter">软 ${bars(d.soft)}</span></div>
         <div class="qty"><button type="button" class="sub" aria-label="${d.name}少一颗">−</button><b class="num">0</b><button type="button" class="add" aria-label="${d.name}多一颗">+</button></div>
-        ${d.lock ? '<button type="button" class="unlock">去解锁</button>' : ''}
+        ${d.lock ? '<button type="button" class="unlock">去解锁</button>' : ''}${d.lv ? `<button type="button" class="lvline">升到 Lv.${d.lv} 解锁</button>` : ''}
       </div>
     </div>
   </article>`; }).join('');
   grid.addEventListener('click', e => { const card = e.target.closest('.card'); if (!card) return; const id = card.dataset.id;
     if (locked(byId[id])){ if (e.target.closest('button')){ Snd.init(); Snd.click(); openEarn(); } return; }
+    if (lvLocked(byId[id])){ if (e.target.closest('button')){ Snd.init(); Snd.click(); openLv(); } return; }
     if (e.target.closest('.sub')) change(id, -1); else if (e.target.closest('.add') || e.target.closest('.pick')) change(id, 1); });
   const paint = () => grid.querySelectorAll('.card').forEach(c => { if (c.offsetParent) drawThumb(c.querySelector('canvas'), byId[c.dataset.id]); });
   let t = 0, lastW = 0; new ResizeObserver(() => { const w = grid.clientWidth; if (w === lastW) return; lastW = w; clearTimeout(t); t = setTimeout(paint, 80); }).observe(grid);
   const fills = ITEMS.filter(d => d.fill).length, mixes = ITEMS.filter(d => mixOf(d).length).length;
-  $('eyebrow').innerHTML = `<b>全新</b>冻一下 · 倒放复原 · ${ITEMS.length} 款`;
+  $('eyebrow').innerHTML = `<b>全新</b>捏捏等级 · ${ITEMS.filter(d => d.nu).length} 款新品 · 共 ${ITEMS.length} 款`;
   applyFilter(); }
 
 function applyFilter(){
   $('seg').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === filter));
-  $('segNote').textContent = filter === 'all' ? '全都捏哪儿留哪儿、不回弹。芯按店里的叫法分七种：泥感绵密、胶感拉丝、超软蓬松、水感化开、丝滑细腻、麦芽糖黏糊、流心软糯。'
-    : filter === 'nu' ? '这一批新到的：抖音上正火的蓝眼泪夜光捏捏（只装在袋子里卖，点“关灯”它会发光，越捏越亮）、透明得像玻璃的液态玻璃蛋黄、琥珀色焦糖壳的脆皮吐司、海盐黄油小面包；还有照抖音上最火的几条做的：博主吐司椰椰点赞最高的爆浆恐龙蛋，捏捏店豆思思、有点甜捏、桃小里里、O椰耶的招牌（咸蛋黄肉松小贝、草莓奶油蛋糕、桃桃麻薯团、黑巧爆浆球）。每颗爆浆的瞬间会自动放一段慢动作回放。新玩法：捏之前点左上角“冻一下”，结一层霜、壳更硬更脆，裂得更响，手指按的地方霜会化；捏完点“倒放复原”，整个过程倒着放，变回完整的一颗再捏一遍。'
-    : filter === 'yam' ? '网上最火的那种：紫红的薯皮一捏裂成一大块一大块，橙红的流心从裂缝里鼓出来，一直捏会整根爆浆。'
-    : filter === 'idea' ? '不是吃的，但摸起来、听起来都像真东西：一敲就开的晶洞石头、冻着气泡的老冰、透着岩浆的火山石、晒裂的泥块、刷了三十层蜡的黄油脆皮。'
-    : filter === 'fill' ? '一直捏，越捏越鼓，壳一破里面的馅“噗”地爆出一大坨。套个袋子捏，馅会糊满袋子。'
-    : filter === 'mix' ? '面团里塞了料：珍珠、黑糖珍珠、泡沫粒、闪粉、珍珠岩。壳捏开了，珍珠会从裂缝里挤出来蹦到桌上，泡沫粒一捏就噗噗响，珍珠岩越捏越沙。'
-    : `${MAT[filter].label}：${MAT[filter].feel}`;
-  $('grid').querySelectorAll('.card').forEach(c => { const show = filter === 'all' || (filter === 'fill' ? !!c.dataset.fill : filter === 'mix' ? !!c.dataset.mix : filter === 'yam' ? !!c.dataset.yam : filter === 'nu' ? !!c.dataset.nu : filter === 'idea' ? !!c.dataset.idea : c.dataset.mat === filter); c.hidden = !show;
+  $('segNote').textContent = {
+    all: '全都照着真东西做：捏哪儿留哪儿、不回弹，一直捏会整颗爆浆。',
+    nu: '这一批都是红丝绒那种酥皮：一捏酥酥地塌、碎屑簌簌掉，再捏整颗爆浆。有几款要升级才能捏。',
+    fill: '一直捏，越捏越鼓，壳一破，馅“噗”地爆出来。套个袋子捏，馅会糊满袋子。',
+    sweet: '蛋糕、面包、点心和糖果。',
+    fruit: '水果和糖葫芦：薄薄一层皮，一捏爆汁。',
+    snack: '烤红薯、咸鸭蛋、小笼包这些咸口的。',
+    idea: '不是吃的，但摸起来、听起来都像真东西：泡澡球、太空沙、晶洞石头、老冰块、火山石。' }[filter] || '';
+  $('grid').querySelectorAll('.card').forEach(c => { const show = filter === 'all' || (filter === 'fill' ? !!c.dataset.fill : filter === 'nu' ? !!c.dataset.nu : c.dataset.cat === filter); c.hidden = !show;
     const cv = c.querySelector('canvas'); if (show && !cv.dataset.p){ cv.dataset.p = 1; drawThumb(cv, byId[c.dataset.id]); } }); }
 
-function change(id, k){ if (k > 0 && locked(byId[id])) return; const n = Math.max(0, Math.min(9, (S.basket[id] || 0) + k));
+function change(id, k){ if (k > 0 && (locked(byId[id]) || lvLocked(byId[id]))) return; const n = Math.max(0, Math.min(9, (S.basket[id] || 0) + k));
   if (n) S.basket[id] = n; else delete S.basket[id];
   if (k > 0){ Snd.init(); Snd.add(); } renderShop(); save(); }
 
 function renderShop(){
   if (S.coins < MIN_PRICE && !left() && !count()){ S.coins += 60; gift = '捏币用完了，店里送你 60 捏币。'; save(); }
-  for (const id in S.basket) if (locked(byId[id])) delete S.basket[id];
-  coinsUI();
-  document.querySelectorAll('.card').forEach(c => { const n = S.basket[c.dataset.id] || 0; c.classList.toggle('on', n > 0); c.classList.toggle('locked', locked(byId[c.dataset.id]));
+  for (const id in S.basket) if (locked(byId[id]) || lvLocked(byId[id])) delete S.basket[id];
+  coinsUI(); lvUI();
+  document.querySelectorAll('.card').forEach(c => { const n = S.basket[c.dataset.id] || 0, d = byId[c.dataset.id], lk = lvLocked(d); c.classList.toggle('on', n > 0); c.classList.toggle('locked', locked(d)); c.classList.toggle('lvl', lk);
+    if (d.lv){ c.querySelector('.lvcap').hidden = !lk; const nc = c.querySelector('.newcap'); if (nc) nc.hidden = lk; }
     const b = c.querySelector('.badge'); b.hidden = !n; b.textContent = n; c.querySelector('.qty b').textContent = n; });
   const n = count(), total = cost(), th = $('thumbs'); th.innerHTML = '';
   Object.entries(S.basket).flatMap(([k, m]) => Array(m).fill(k)).slice(0, 6).forEach(k => { const cv = document.createElement('canvas'); th.appendChild(cv); drawThumb(cv, byId[k]); });
@@ -300,7 +315,7 @@ function renderShop(){
   renderInbox(); }
 
 // 随机配一袋：尽量每种手感各来一颗
-function randomPick(){ S.basket = {}; let budget = S.coins; const used = new Set(), pool = ITEMS.filter(d => !locked(d));
+function randomPick(){ S.basket = {}; let budget = S.coins; const used = new Set(), pool = ITEMS.filter(d => !locked(d) && !lvLocked(d));
   for (let i = 0; i < 5; i++){ let ok = pool.filter(d => d.price <= budget && !used.has(d.mat)); if (!ok.length) ok = pool.filter(d => d.price <= budget); if (!ok.length) break;
     const d = ok[(Math.random() * ok.length) | 0]; S.basket[d.id] = (S.basket[d.id] || 0) + 1; budget -= d.price; used.add(d.mat); }
   Snd.init(); Snd.add(); renderShop(); save(); }
@@ -312,6 +327,7 @@ function go(){ const total = cost(); if (!count() || total > S.coins) return; Sn
 // ---- 捏捏台 ----
 function openStage(at){ $('stage').hidden = false; document.body.style.overflow = 'hidden'; inbox = null; renderInbox();
   if (!stage){ stage = new Stage({ gl: $('cvGL'), fx: $('cv') }, { onProgress, onDone, onTouch, onMilestone, onUi: sideUI, onRewound }); $('nogl').hidden = stage.ok; setGesture(gest, true); setBag(S.bag, true); }
+  stage.setPerks(LV.perks(lvNow()));
   stage.resize(); coinsUI(); buildTray();
   const i = typeof at === 'number' && S.queue[at] && !gone(S.queue[at]) ? at : S.queue.findIndex(q => !gone(q)); S.qi = i < 0 ? 0 : i; loadCurrent(); stage.start(); $('cv').focus({ preventScroll: true }); }
 function closeStage(){ if (stage) stage.stop(); $('stage').hidden = true; document.body.style.overflow = '';
@@ -354,10 +370,12 @@ function onRewound(){ $('hint').innerHTML = `又是完整的一颗了<small>每�
 function lightUI(){ const on = !!(stage && stage.dark); $('stage').classList.toggle('dark', on); const b = $('lightBtn');
   b.setAttribute('aria-pressed', on); b.innerHTML = on ? SUN_I + '开灯' : MOON_I + '关灯'; }
 const MOON_I = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 13.6A8.6 8.6 0 1 1 10.4 3.5a6.9 6.9 0 0 0 10.1 10.1z" fill="currentColor"/></svg>', SUN_I = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="4.3" fill="currentColor" stroke="none"/><path d="M12 2.2v2.4M12 19.4v2.4M2.2 12h2.4M19.4 12h2.4M5.07 5.07l1.7 1.7M17.23 17.23l1.7 1.7M5.07 18.93l1.7-1.7M17.23 6.77l1.7-1.7"/></svg>', RW_I = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12l9-5.8v11.6zM3 12l9-5.8v11.6z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>';
-function buildBags(){ $('bagPick').innerHTML = Object.entries(BAGS).map(([k, b]) => `<button type="button" role="menuitemradio" data-b="${k}" aria-checked="${k === S.bag}"><i class="sw sw-${k}"></i><span><b>${b.label}</b><small>${b.say}</small></span></button>`).join('');
-  $('bagPick').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; setBag(b.dataset.b); $('bagPick').hidden = true; $('bagBtn').setAttribute('aria-expanded', false); });
+function bagList(){ $('bagPick').innerHTML = Object.entries(BAGS).map(([k, b]) => { const lk = bagLocked(k);
+  return `<button type="button" role="menuitemradio" data-b="${k}" aria-checked="${k === S.bag}"${lk ? ' class="lk" aria-disabled="true"' : ''}><i class="sw sw-${k}"></i><span><b>${b.label}</b><small>${lk ? `升到 Lv.${b.lv} 解锁` : b.say}</small></span></button>`; }).join(''); }
+function buildBags(){ bagList();
+  $('bagPick').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (bagLocked(b.dataset.b)){ toast(`升到 Lv.${BAGS[b.dataset.b].lv} 解锁${BAGS[b.dataset.b].label}`); return; } setBag(b.dataset.b); $('bagPick').hidden = true; $('bagBtn').setAttribute('aria-expanded', false); });
   $('bagBtn').addEventListener('click', () => { const h = !$('bagPick').hidden; $('bagPick').hidden = h; $('bagBtn').setAttribute('aria-expanded', !h); }); }
-function setBag(id, quiet){ if (!BAGS[id]) return; S.bag = id; save(); stage && stage.setBag(id); bagUI();
+function setBag(id, quiet){ if (!BAGS[id] || bagLocked(id)) return; S.bag = id; save(); stage && stage.setBag(id); bagUI();
   if (!quiet){ Snd.init(); Snd.bag(id, 10); } }
 function next(){ if (!left()){ closeStage(); return; } const i = nextUndone(); if (i < 0) return; S.qi = i; save(); loadCurrent(); }
 
@@ -369,14 +387,18 @@ function onProgress(pct){ const v = Math.min(1, (1 - pct / 100) / 0.9);
 function onDone(st){ const q = S.queue[S.qi], d = byId[q.id], ch = q.ch, win = !!ch && st.combo > ch.c, again = q.done || !!(stage && stage.rwUsed);
   // 挑战局是免费的：赢了给 30，输了也给 10；别的照旧返六成；倒放复原后再捏一遍的不返
   const reward = again ? 0 : ch ? (win ? 30 : 10) : Math.round(d.price * 0.6);
+  const first = !S.met.includes(d.id); if (first) S.met.push(d.id);
+  const lvr = LV.add(S, LV.gain(st, { first, again }), ITEMS); S.coins += lvr.coins;
+  if (lvr.to > lvr.from){ stage && stage.setPerks(LV.perks(lvr.to)); bagList(); setTimeout(() => Snd.chime(4), 1300); }
   S.coins += reward; q.done = true; if (!again) S.played++; S.best = Math.max(S.best, st.combo | 0); if (!again){ run.n++; run.coins += reward; } lastRun = { d, st }; save(); coinsUI(); markTray();
   if (reward) setTimeout(() => Snd.coin(), 350);
-  renderSheet(q, d, st, reward); }
-function renderSheet(q, d, st, reward){ const ch = q.ch, win = !!ch && st.combo > ch.c, last = !left(), sh = $('sheet'); sh.hidden = false;
+  renderSheet(q, d, st, reward, lvr); }
+function renderSheet(q, d, st, reward, lvr){ const ch = q.ch, win = !!ch && st.combo > ch.c, last = !left(), sh = $('sheet'); sh.hidden = false;
   const thank = S.from && !S.thanked;
   sh.innerHTML = `<h3>${ch ? (win ? `赢了 ${esc(ch.n)}！` : `差一点，没赢 ${esc(ch.n)}`) : last ? '这一篮全捏酥了' : '捏酥了'}</h3>
     ${ch ? `<p class="vs"><span>你<b class="num">×${st.combo}</b></span><i>VS</i><span>${esc(ch.n)}<b class="num">×${ch.c}</b></span></p>` : ''}
     <div class="stats"><span><b>${st.cracks}</b>道裂纹</span><span><b>×${st.combo}</b>最高连击</span><span><b>${st.peels}</b>片掉皮</span>${st.fill ? `<span><b>${st.popped ? '爆了' : '还没'}</b>${st.popped ? st.fill + '浆' : '爆浆'}</span>` : ''}${st.beads ? `<span><b>${st.beads}</b>颗蹦出来</span>` : ''}<span><b>${st.secs}</b>秒</span></div>
+    ${lvr ? xpBlock(lvr) : ''}
     <div class="reward">${reward ? `<span class="pill num"><i class="coin"></i>+${reward}</span>` : '<span class="soft">重捏的不返捏币</span>'}${last && run.n > 1 ? `<span class="soft">这篮 ${run.n} 颗，共返 ${run.coins}</span>` : ''}
       <button class="primary" type="button" data-sh="next">${last ? '回店里' : '下一颗'}</button></div>
     ${thank ? `<button class="primary pink wide" type="button" data-sh="thank">给 ${esc(S.from.name)} 回礼 · Ta 能领 40 捏币</button>` : ''}
@@ -391,6 +413,11 @@ function renderSheet(q, d, st, reward){ const ch = q.ch, win = !!ch && st.combo 
     else if (k === 'gift'){ const c = giftFree() ? 0 : d.price; if (c > S.coins){ toast(`再送一颗要 ${c} 捏币，不够啦`); return; }
       sendLink(`送你一颗「${d.name}」脆皮捏捏，点开就能捏，咔嚓一声超解压：`, L.gift(d.id), ok => { if (!ok) return; S.coins -= c; if (!c) S.giftDay = today(); save(); coinsUI();
         if (!c) b.innerHTML = '送好友一颗'; if (c) toast(`送出去啦，花了 ${c} 捏币`); }); } }; }
+
+// 结算里的经验条；升级了上面再多一块写送了什么
+function xpBlock(r){ const o = LV.of(S.xp);
+  return (r.to > r.from ? `<div class="lvup"><b>升级啦 · Lv.${r.to} ${LV.title(r.to)}</b><span>${esc(rewardText(r))}</span></div>` : '')
+    + `<div class="xp"><p><b>Lv.${o.lv} ${LV.title(o.lv)}</b><em class="num">+${r.x} 经验</em></p><span class="lvbar"><i style="width:${(o.pct * 100).toFixed(1)}%"></i></span></div>`; }
 
 // ---- 绑定 ----
 function start(saved){
@@ -407,6 +434,7 @@ function start(saved){
   $('inboxBtn').addEventListener('click', inboxGo);
   $('inviteBtn').addEventListener('click', () => { Snd.init(); Snd.click(); openEarn(); });
   $('coinBtn').addEventListener('click', () => { Snd.init(); Snd.click(); openEarn(); });
+  $('lvCard').addEventListener('click', () => { Snd.init(); Snd.click(); openLv(); });
   $('backBtn').addEventListener('click', closeStage);
   $('reformBtn').addEventListener('click', () => stage && stage.reform());
   $('frzBtn').addEventListener('click', () => { if (stage && stage.freeze()){ $('hint').style.opacity = 0; $('sheet').hidden = true; } });

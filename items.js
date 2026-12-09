@@ -109,10 +109,17 @@ const H = {
     c.fillStyle = 'rgba(60,40,40,.15)'; c.beginPath(); c.arc(x + r * 0.12, y + r * 0.2, r, 0, TAU); c.fill();
     const g = c.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.05, x, y, r); g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(0.42, `rgb(${col})`); g.addColorStop(1, `rgb(${dk})`);
     c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill();
-    c.fillStyle = 'rgba(255,255,255,.85)'; c.beginPath(); c.ellipse(x - r * 0.36, y - r * 0.4, r * 0.22, r * 0.14, -0.6, 0, TAU); c.fill(); }
+    c.fillStyle = 'rgba(255,255,255,.85)'; c.beginPath(); c.ellipse(x - r * 0.36, y - r * 0.4, r * 0.22, r * 0.14, -0.6, 0, TAU); c.fill(); },
+  // 裹一身碎屑（蛋糕屑、坚果碎）：一粒粒不规则的小块，右下带一点投影，像红丝绒爆浆球外面那层
+  crumbs(c, R, r, n, cols, o = {}){ const cy = o.cy ?? 0.04, rad = o.r ?? 0.97, s0 = o.s0 ?? 0.012, s1 = o.s1 ?? 0.03, sh = o.sh || 'rgba(40,0,6,.25)';
+    for (let i = 0; i < n; i++){ const a = r() * TAU, q = Math.sqrt(r()) * rad, x = Math.cos(a) * q * R, y = (cy + Math.sin(a) * q) * R, s = (s0 + r() * (s1 - s0)) * R;
+      c.fillStyle = sh; c.beginPath(); c.arc(x + s * 0.25, y + s * 0.3, s * 0.9, 0, TAU); c.fill();
+      c.fillStyle = cols[(r() * cols.length) | 0]; c.beginPath(); for (let j = 0; j < 6; j++){ const b = j / 6 * TAU, qq = s * (0.6 + r() * 0.5); j ? c.lineTo(x + Math.cos(b) * qq, y + Math.sin(b) * qq) : c.moveTo(x + Math.cos(b) * qq, y + Math.sin(b) * qq); } c.closePath(); c.fill(); } }
 };
 
 const W = '252,250,246';
+// 红丝绒爆浆球的手感（用户最喜欢的那种脆皮）：糖霜壳一捏酥酥地塌、碎屑簌簌掉，芯是超软的棉花；第 19 批新品都用这一套
+const RV = { mat:'frost', wax:0.6, crack:0.8, core:'cloud' };
 // 鸡蛋仔：一颗颗圆泡错开排成一片（轮廓和高低起伏都按这些泡来）
 const EGGB = []; for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++){ const x = i * 0.34 + (j & 1 ? 0.17 : 0), y = j * 0.295 + 0.03; if ((x / 0.86) ** 2 + ((y - 0.03) / 0.74) ** 2 < 1) EGGB.push([x, y]); }
 // 玛德琳：上宽下窄的贝壳
@@ -138,6 +145,167 @@ function tearPaths(c, R){ c.beginPath(); for (const [cx, cy, r0, rot] of TEAR_ST
   const [mx, my, mr, ox, oy, ir] = TEAR_MOON, th = Math.atan2(oy, ox), d = Math.hypot(ox, oy), a = (d * d + mr * mr - ir * ir) / (2 * d), hh = Math.sqrt(mr * mr - a * a), ph = Math.atan2(hh, a), ps = Math.atan2(hh, a - d);
   c.moveTo((mx + Math.cos(th + ph) * mr) * R, (my + Math.sin(th + ph) * mr) * R); c.arc(mx * R, my * R, mr * R * 0.98, th + ph, th + TAU - ph); c.arc((mx + ox) * R, (my + oy) * R, ir * R * 1.02, th - ps, th + ps, true); c.closePath(); }
 const ITEMS = [
+// ---------- 第 19 批新品：都用红丝绒爆浆球那种手感（糖霜壳 + 超软芯：一捏酥酥地塌、碎屑簌簌掉，再捏整颗爆浆）；有几款要升级才解锁 ----------
+{ id:'blackforest', name:'黑森林蛋糕球', nu:1, ...RV, pitch:3200, price:22, soft:5, crisp:4, tint:'#f1e4de', dough:'84,46,34', fill:{ kind:'cherry', amount:0.14 }, sheen:0.1, bump:0.6,
+  desc:'黑森林蛋糕揉成的球，外面滚满巧克力碎屑和刨花，顶上一朵奶油、一颗樱桃。一捏酥酥地塌下去、碎屑簌簌掉，再捏爆出深红的酒渍樱桃酱。',
+  inside:(x, y) => circ(x, y, 0, 0.04, 0.88),
+  paint(c, R, r){ H.base(c, R, ['#5e3424', '#3c1d12', '#1e0c06'], -0.3, -0.3, 1.4);
+    H.crumbs(c, R, r, 950, ['#4a2618', '#5c3020', '#6e3c28', '#2e140a', '#85523a'], { sh: 'rgba(10,2,0,.35)' });
+    // 巧克力刨花：一片片卷起来的薄片，比蛋糕屑浅一点、亮一点
+    for (let i = 0; i < 42; i++){ const a = r() * TAU, q = Math.sqrt(r()) * 0.86, x = Math.cos(a) * q * R, y = (0.04 + Math.sin(a) * q) * R, l = (0.05 + r() * 0.06) * R;
+      c.save(); c.translate(x, y); c.rotate(r() * TAU);
+      c.fillStyle = 'rgba(16,4,0,.38)'; c.beginPath(); c.ellipse(l * 0.12, l * 0.16, l, l * 0.34, 0, 0, TAU); c.fill();
+      const g = c.createLinearGradient(0, -l * 0.3, 0, l * 0.3); g.addColorStop(0, '#a06a4c'); g.addColorStop(0.5, '#6c3c26'); g.addColorStop(1, '#3e1e10'); c.fillStyle = g;
+      c.beginPath(); c.ellipse(0, 0, l, l * 0.3, 0, 0, TAU); c.fill();
+      c.strokeStyle = 'rgba(255,222,196,.3)'; c.lineWidth = 0.006 * R; c.beginPath(); c.ellipse(0, -l * 0.04, l * 0.8, l * 0.15, 0, Math.PI * 1.1, Math.PI * 1.9); c.stroke(); c.restore(); }
+    H.soft(c, 0.4 * R, 0.52 * R, 0.62 * R, '10,2,0', 0.38);
+    // 顶上一朵裱花奶油：一圈小花瓣围着中间一团
+    const cx = 0.04 * R, cy = -0.2 * R, cr = 0.29 * R;
+    c.fillStyle = 'rgba(16,4,0,.42)'; c.beginPath(); c.ellipse(cx + 0.03 * R, cy + 0.07 * R, cr * 1.08, cr * 0.92, 0, 0, TAU); c.fill();
+    for (let k = 0; k < 9; k++){ const a = k / 9 * TAU + 0.2, px = cx + Math.cos(a) * cr * 0.62, py = cy + Math.sin(a) * cr * 0.56;
+      const g = c.createRadialGradient(px - cr * 0.14, py - cr * 0.16, 0, px, py, cr * 0.46); g.addColorStop(0, '#ffffff'); g.addColorStop(0.65, '#f5efe6'); g.addColorStop(1, '#cdbfae');
+      c.fillStyle = g; c.beginPath(); c.arc(px, py, cr * 0.44, 0, TAU); c.fill();
+      c.strokeStyle = 'rgba(170,150,130,.35)'; c.lineWidth = 0.008 * R; c.beginPath(); c.arc(px, py, cr * 0.26, a + 2, a + 4.2); c.stroke(); }
+    { const g = c.createRadialGradient(cx - cr * 0.2, cy - cr * 0.25, 0, cx, cy, cr * 0.62); g.addColorStop(0, '#ffffff'); g.addColorStop(0.7, '#f3ece2'); g.addColorStop(1, '#d6c8b6');
+      c.fillStyle = g; c.beginPath(); c.arc(cx, cy, cr * 0.6, 0, TAU); c.fill(); }
+    // 樱桃：深红、亮亮的，带一根梗
+    const kx = cx + 0.03 * R, ky = cy - 0.02 * R, kr = 0.15 * R;
+    c.fillStyle = 'rgba(60,0,10,.4)'; c.beginPath(); c.arc(kx + kr * 0.15, ky + kr * 0.25, kr, 0, TAU); c.fill();
+    { const g = c.createRadialGradient(kx - kr * 0.35, ky - kr * 0.4, kr * 0.05, kx, ky, kr); g.addColorStop(0, '#ff6a7c'); g.addColorStop(0.4, '#c4102c'); g.addColorStop(1, '#5a0010');
+      c.fillStyle = g; c.beginPath(); c.arc(kx, ky, kr, 0, TAU); c.fill(); }
+    c.fillStyle = 'rgba(255,255,255,.85)'; c.beginPath(); c.ellipse(kx - kr * 0.38, ky - kr * 0.42, kr * 0.24, kr * 0.13, -0.6, 0, TAU); c.fill();
+    c.strokeStyle = '#4a3a1c'; c.lineWidth = 0.018 * R; c.lineCap = 'round'; c.beginPath(); c.moveTo(kx + kr * 0.1, ky - kr * 0.85); c.quadraticCurveTo(kx + kr * 0.6, ky - kr * 2.2, kx + kr * 1.8, ky - kr * 2.5); c.stroke();
+    H.grain(c, R, r, 260, ['#d8a888'], 0.002, 0.005, 0.9, 0.15, 0.4); } },
+
+{ id:'cocomango', name:'椰蓉芒果球', nu:1, ...RV, pitch:3600, price:22, soft:5, crisp:4, tint:'#fff6e0', dough:'255,248,236', fill:{ kind:'mango', amount:0.15 }, sheen:0.08, bump:0.65,
+  desc:'港式甜品店的椰蓉芒果球：雪白一颗，滚满椰蓉，椰丝一根根翘着。一捏酥酥地塌下去、椰蓉簌簌往下掉，再捏爆出一大坨金黄的芒果泥。',
+  inside:(x, y) => circ(x, y, 0, 0.04, 0.88),
+  paint(c, R, r){ H.base(c, R, ['#ffffff', '#f8f2e8', '#ddd0bc'], -0.3, -0.35, 1.45);
+    // 椰蓉：一根根弯弯的细丝，朝哪儿翘的都有，底下一道淡影子
+    c.lineCap = 'round';
+    for (let i = 0; i < 2600; i++){ const a = r() * TAU, q = Math.sqrt(r()) * 0.98, x = Math.cos(a) * q * R, y = (0.04 + Math.sin(a) * q) * R, l = (0.014 + r() * 0.03) * R, b = r() * TAU, dx = Math.cos(b) * l, dy = Math.sin(b) * l;
+      c.strokeStyle = `rgba(130,104,74,${0.14 + Math.max(0, q - 0.6) * 0.5})`; c.lineWidth = 0.008 * R; c.beginPath(); c.moveTo(x - dx + 0.004 * R, y - dy + 0.006 * R); c.lineTo(x + dx + 0.004 * R, y + dy + 0.006 * R); c.stroke();
+      const k = r(); c.strokeStyle = k < 0.05 ? '#f0d6a2' : k < 0.5 ? '#ffffff' : k < 0.85 ? '#fbf6ec' : '#eee4d2'; c.lineWidth = (0.006 + r() * 0.004) * R;
+      c.beginPath(); c.moveTo(x - dx, y - dy); c.quadraticCurveTo(x + dy * 0.3, y - dx * 0.3, x + dx, y + dy); c.stroke(); }
+    // 滚得不匀的地方透出一点芒果黄
+    for (let i = 0; i < 5; i++){ const a = r() * TAU, q = 0.2 + r() * 0.55; H.soft(c, Math.cos(a) * q * R, (0.04 + Math.sin(a) * q) * R, (0.035 + r() * 0.04) * R, '255,190,50', 0.22); }
+    H.soft(c, 0.42 * R, 0.54 * R, 0.62 * R, '120,92,56', 0.24);
+    H.soft(c, -0.3 * R, -0.32 * R, 0.42 * R, '255,255,255', 0.4); } },
+
+{ id:'pistachio', name:'开心果爆浆球', nu:1, lv:3, ...RV, pitch:3300, price:24, soft:5, crisp:4, tint:'#eef3dc', dough:'196,212,138', fill:{ kind:'choco', amount:0.15 }, sheen:0.1, bump:0.62,
+  desc:'最近很火的迪拜风开心果球：外面滚一层开心果碎，绿里带一点紫红的果衣。一捏沙沙地酥掉，再捏爆出一大坨热乎乎的黑巧克力酱。',
+  inside:(x, y) => circ(x, y, 0, 0.04, 0.88),
+  paint(c, R, r){ H.base(c, R, ['#cad98e', '#a0b85e', '#6a8232'], -0.3, -0.3, 1.4);
+    H.crumbs(c, R, r, 900, ['#aac262', '#96b050', '#bed07a', '#82a03e', '#d4de9a'], { sh: 'rgba(40,52,10,.3)' });
+    // 开心果碎：一块块绿色果仁，一边带着紫红的果衣
+    for (let i = 0; i < 70; i++){ const a = r() * TAU, q = Math.sqrt(r()) * 0.88, x = Math.cos(a) * q * R, y = (0.04 + Math.sin(a) * q) * R, s = (0.028 + r() * 0.034) * R;
+      c.save(); c.translate(x, y); c.rotate(r() * TAU);
+      const pg = []; for (let j = 0; j < 7; j++){ const b = j / 7 * TAU, qq = s * (0.65 + r() * 0.45); pg.push([Math.cos(b) * qq * 1.25, Math.sin(b) * qq * 0.85]); }
+      const pth = (dx, dy) => { c.beginPath(); pg.forEach(([px, py], j) => j ? c.lineTo(px + dx, py + dy) : c.moveTo(px + dx, py + dy)); c.closePath(); };
+      c.fillStyle = 'rgba(30,40,6,.32)'; pth(s * 0.18, s * 0.24); c.fill();
+      const g = c.createLinearGradient(-s, -s, s, s); g.addColorStop(0, '#c8e07a'); g.addColorStop(0.55, '#8cbc3a'); g.addColorStop(1, '#5e8a22'); c.fillStyle = g; pth(0, 0); c.fill();
+      c.save(); pth(0, 0); c.clip(); c.fillStyle = r() < 0.5 ? 'rgba(150,50,72,.75)' : 'rgba(176,84,96,.7)'; c.beginPath(); c.ellipse(s * 0.9, s * 0.2, s * 0.7, s * 1.2, 0.3, 0, TAU); c.fill(); c.restore();
+      c.fillStyle = 'rgba(240,255,200,.55)'; c.beginPath(); c.ellipse(-s * 0.35, -s * 0.25, s * 0.3, s * 0.14, -0.5, 0, TAU); c.fill(); c.restore(); }
+    H.soft(c, 0.42 * R, 0.52 * R, 0.62 * R, '30,44,6', 0.3);
+    H.soft(c, -0.34 * R, -0.34 * R, 0.4 * R, '250,255,220', 0.2); } },
+
+{ id:'marshmallow', name:'炙烤棉花糖', nu:1, lv:3, ...RV, pitch:3000, price:24, soft:5, crisp:4, tint:'#fbf0e2', dough:'255,252,246', fill:{ kind:'marsh', amount:0.16 }, sheen:0.14, bump:0.4,
+  desc:'露营时火枪燎过的大方块棉花糖：表面烤得金黄焦脆、起了一层小泡，边上还是雪白的糖粉。一捏焦壳咔嚓裂开，再捏爆出一大坨雪白黏糊的棉花糖芯。',
+  inside:(x, y) => rrect(x, y, -0.84, -0.78, 0.84, 0.86, 0.34),
+  paint(c, R, r){ H.base(c, R, ['#fffdf8', '#f6efe4', '#e2d6c6'], -0.3, -0.35, 1.5);
+    // 火枪燎过：中间金黄、往外一圈焦糖色，边上还是白的
+    H.mottle(c, R, r, 44, ['236,172,88', '218,146,64', '246,200,124'], 0.14, 0.3, 0.6, 0.58);
+    H.mottle(c, R, r, 28, ['170,90,34', '140,70,24'], 0.06, 0.15, 0.55, 0.48);
+    for (let i = 0; i < 14; i++){ const a = r() * TAU, q = Math.sqrt(r()) * 0.45; H.soft(c, Math.cos(a) * q * R, (0.04 + Math.sin(a) * q) * R, (0.03 + r() * 0.05) * R, '64,26,8', 0.5); }
+    // 烤起来的小泡：一边亮一边暗
+    for (let i = 0; i < 110; i++){ const a = r() * TAU, q = Math.sqrt(r()) * 0.62, x = Math.cos(a) * q * R, y = (0.04 + Math.sin(a) * q) * R, s = (0.012 + r() * 0.026) * R;
+      c.fillStyle = 'rgba(96,42,10,.26)'; c.beginPath(); c.arc(x + s * 0.22, y + s * 0.28, s, 0, TAU); c.fill();
+      c.fillStyle = 'rgba(255,232,182,.6)'; c.beginPath(); c.arc(x - s * 0.25, y - s * 0.3, s * 0.45, 0, TAU); c.fill(); }
+    // 四边没烤到的地方：一层白白的糖粉
+    for (let i = 0; i < 1700; i++){ const x = r() * 1.9 - 0.95, y = r() * 1.9 - 0.92; if (Math.max(Math.abs(x), Math.abs(y - 0.04)) < 0.6) continue;
+      c.globalAlpha = 0.3 + r() * 0.5; H.dot(c, x * R, y * R, (0.002 + r() * 0.005) * R, r() < 0.6 ? '#ffffff' : '#efe6d8'); } c.globalAlpha = 1;
+    H.glint(c, R, -0.32, -0.36, 0.28, 0.1, -0.6, 0.3); } },
+
+{ id:'honeycomb', name:'蜂巢蜜', nu:1, lv:5, ...RV, pitch:3800, price:26, soft:5, crisp:4, tint:'#fff3d2', dough:'250,226,160', fill:{ kind:'honey', amount:0.15 }, sheen:0.3, bump:0.45,
+  desc:'一整块带蜡盖的蜂巢蜜，一格格六边形都封着蜂蜡。一捏蜡盖咔嚓碎开、格子一塌一塌，再捏爆出一大股琥珀色的蜂蜜。',
+  inside:(x, y) => rrect(x, y, -0.94, -0.72, 0.94, 0.78, 0.1),
+  paint(c, R, r){ H.base(c, R, ['#fff0bc', '#f2cf76', '#d4a03a'], -0.3, -0.3, 1.6);
+    const s = 0.105, hx = s * Math.sqrt(3), hy = s * 1.5;
+    const hex = (X, Y, q) => { c.beginPath(); for (let k = 0; k < 6; k++){ const a = -Math.PI / 2 + k * Math.PI / 3; k ? c.lineTo(X + Math.cos(a) * q, Y + Math.sin(a) * q) : c.moveTo(X + Math.cos(a) * q, Y + Math.sin(a) * q); } c.closePath(); };
+    for (let j = -8; j <= 8; j++) for (let i = -8; i <= 8; i++){ const x = i * hx + (j & 1 ? hx / 2 : 0), y = j * hy + 0.03; if (Math.abs(x) > 1.06 || Math.abs(y) > 0.9) continue;
+      const X = x * R, Y = y * R, open = r() < 0.12;
+      hex(X, Y, s * 0.98 * R); c.fillStyle = '#c08a2a'; c.fill();
+      hex(X, Y, s * 0.84 * R);
+      if (open){ const g = c.createRadialGradient(X - s * 0.3 * R, Y - s * 0.3 * R, 0, X, Y, s * R); g.addColorStop(0, '#ffc94a'); g.addColorStop(0.5, '#e8961a'); g.addColorStop(1, '#a85a08'); c.fillStyle = g; c.fill();
+        c.fillStyle = 'rgba(255,255,255,.75)'; c.beginPath(); c.ellipse(X - s * 0.3 * R, Y - s * 0.32 * R, s * 0.22 * R, s * 0.1 * R, -0.6, 0, TAU); c.fill(); }
+      else { const g = c.createRadialGradient(X - s * 0.25 * R, Y - s * 0.3 * R, 0, X, Y, s * 0.9 * R), w = r() * 0.12;
+        g.addColorStop(0, `rgb(255,${248 - w * 60 | 0},${222 - w * 120 | 0})`); g.addColorStop(0.6, '#f6da92'); g.addColorStop(1, '#dcae52'); c.fillStyle = g; c.fill();
+        H.dot(c, X - s * 0.3 * R, Y - s * 0.34 * R, s * 0.12 * R, 'rgba(255,255,255,.6)'); } }
+    H.soft(c, 0.5 * R, 0.6 * R, 0.72 * R, '120,70,10', 0.22);
+    H.grain(c, R, r, 400, ['#fff8e0'], 0.002, 0.005, 1.05, 0.15, 0.45); } },
+
+{ id:'bathbomb', name:'玫瑰泡澡球', nu:1, lv:5, idea:1, ...RV, pitch:2900, price:26, soft:5, crisp:4, tint:'#f6e6f0', dough:'248,226,236', fill:{ kind:'fizz', amount:0.15 }, sheen:0.04, bump:0.5,
+  desc:'泡澡球：粉蓝两色压成一颗，表面干干的、一层细粉，顶上撒了干玫瑰花瓣。一捏就酥成一捧粉、沙沙往下掉，再捏爆出一大坨亮晶晶的紫色泡泡。',
+  inside:(x, y) => circ(x, y, 0, 0.03, 0.9),
+  paint(c, R, r){ // 上半粉、下半蓝，中间一道压模留下的缝
+    const seam = x => 0.06 + 0.02 * Math.sin(x * 5 + 1);
+    c.fillStyle = '#f5b9cc'; c.fillRect(-1.4 * R, -1.4 * R, 2.8 * R, 2.8 * R);
+    c.fillStyle = '#b6d9f0'; c.beginPath(); c.moveTo(-1.4 * R, 1.4 * R); for (let i = 0; i <= 28; i++){ const x = -1.4 + i * 0.1; c.lineTo(x * R, seam(x) * R); } c.lineTo(1.4 * R, 1.4 * R); c.closePath(); c.fill();
+    H.mottle(c, R, r, 30, ['255,255,255', '236,170,196', '160,204,236'], 0.08, 0.2, 0.3, 1);
+    c.lineWidth = 0.014 * R; c.strokeStyle = 'rgba(120,90,110,.35)'; c.beginPath(); for (let i = 0; i <= 28; i++){ const x = -1.4 + i * 0.1; i ? c.lineTo(x * R, (seam(x) + 0.008) * R) : c.moveTo(x * R, (seam(x) + 0.008) * R); } c.stroke();
+    c.lineWidth = 0.01 * R; c.strokeStyle = 'rgba(255,255,255,.7)'; c.beginPath(); for (let i = 0; i <= 28; i++){ const x = -1.4 + i * 0.1; i ? c.lineTo(x * R, (seam(x) - 0.012) * R) : c.moveTo(x * R, (seam(x) - 0.012) * R); } c.stroke();
+    // 粉质表面：很密的细点，还有几个小坑
+    H.grain(c, R, r, 5200, ['#ffffff', '#e8d8e2', '#c8b2c0'], 0.002, 0.006, 1, 0.2, 0.6);
+    for (let i = 0; i < 40; i++){ const x = (r() * 1.6 - 0.8) * R, y = (r() * 1.6 - 0.78) * R, s = (0.006 + r() * 0.012) * R; H.dot(c, x + s * 0.3, y + s * 0.3, s, 'rgba(255,255,255,.6)'); H.dot(c, x, y, s, 'rgba(110,80,100,.28)'); }
+    // 干玫瑰花瓣：皱皱的深粉红小片
+    for (let i = 0; i < 14; i++){ const a = r() * TAU, q = Math.sqrt(r()) * 0.42, x = Math.cos(a) * q * R, y = (-0.32 + Math.sin(a) * q * 0.6) * R, s = (0.04 + r() * 0.035) * R;
+      c.save(); c.translate(x, y); c.rotate(r() * TAU);
+      c.fillStyle = 'rgba(80,10,30,.3)'; c.beginPath(); c.ellipse(s * 0.15, s * 0.2, s, s * 0.62, 0, 0, TAU); c.fill();
+      const g = c.createLinearGradient(-s, 0, s, 0); g.addColorStop(0, '#9a1840'); g.addColorStop(0.5, '#c8325e'); g.addColorStop(1, '#7c1030'); c.fillStyle = g;
+      c.beginPath(); c.moveTo(-s, 0); c.quadraticCurveTo(-s * 0.2, -s * 0.8, s, -s * 0.1); c.quadraticCurveTo(s * 0.3, s * 0.7, -s, 0); c.fill();
+      c.strokeStyle = 'rgba(255,190,210,.35)'; c.lineWidth = 0.005 * R; c.beginPath(); c.moveTo(-s * 0.7, 0); c.lineTo(s * 0.6, -s * 0.1); c.stroke(); c.restore(); }
+    // 一点点闪粉
+    for (let i = 0; i < 18; i++) H.sparkle(c, (r() * 1.4 - 0.7) * R, (r() * 1.4 - 0.68) * R, (0.012 + r() * 0.012) * R, 0.7);
+    H.soft(c, 0.42 * R, 0.52 * R, 0.66 * R, '90,60,90', 0.2);
+    H.soft(c, -0.34 * R, -0.36 * R, 0.42 * R, '255,255,255', 0.3); } },
+
+{ id:'kinetic', name:'彩虹太空沙', nu:1, lv:7, idea:1, ...RV, mt:{ peel:0.8, drop:0.85 }, pitch:2600, price:26, soft:5, crisp:4, tint:'#eef0fa', dough:'246,214,226', mix:[{ kind:'perlite', label:'彩虹沙', cols:['246,182,200', '251,224,142', '174,230,196', '168,212,246', '205,182,242'] }], sheen:0.02, bump:0.4,
+  desc:'解压视频里切了又切的太空沙，五种颜色压成一块方糕，刀切过的地方留着两道细缝。一捏沙沙地塌下去、碎成一捧彩虹沙，越捏越细，停不下来。',
+  inside:(x, y) => rrect(x, y, -0.86, -0.8, 0.86, 0.86, 0.1),
+  paint(c, R, r){ // 五种颜色的沙斜着一层层，边界弯弯的不齐
+    const cols = ['#f6b6c8', '#fbe08e', '#aee6c4', '#a8d4f6', '#cdb6f2'], bw = 0.36 * R;
+    c.save(); c.rotate(-0.55); c.fillStyle = cols[0]; c.fillRect(-2 * R, -2 * R, 4 * R, 4 * R);
+    for (let i = -7; i <= 7; i++){ c.fillStyle = cols[((i % 5) + 5) % 5]; const y0 = i * bw, ph = r() * TAU;
+      c.beginPath(); c.moveTo(-2 * R, y0 + 3 * bw); for (let k = 0; k <= 40; k++){ const x = -2 + k * 0.1; c.lineTo(x * R, y0 + (0.03 * Math.sin(x * 6 + ph) + 0.015 * Math.sin(x * 15 + ph * 2)) * R); } c.lineTo(2 * R, y0 + 3 * bw); c.closePath(); c.fill(); }
+    c.restore();
+    // 沙粒：非常密的细点，亮一点暗一点
+    H.grain(c, R, r, 9000, ['#ffffff', '#ffffff', '#8a7c92'], 0.0018, 0.005, 1, 0.1, 0.32);
+    H.mottle(c, R, r, 20, ['255,255,255', '120,100,130'], 0.08, 0.2, 0.12, 0.95);
+    // 刀切过的两道缝：一边暗一边亮
+    c.lineCap = 'round';
+    for (const [x0, y0, x1, y1] of [[-0.3, -0.82, -0.27, 0.88], [-0.88, 0.22, 0.88, 0.18]]){ c.strokeStyle = 'rgba(90,70,100,.4)'; c.lineWidth = 0.016 * R; c.beginPath(); c.moveTo(x0 * R, y0 * R); c.lineTo(x1 * R, y1 * R); c.stroke();
+      c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 0.008 * R; c.beginPath(); c.moveTo((x0 - 0.014) * R, (y0 - 0.012) * R); c.lineTo((x1 - 0.014) * R, (y1 - 0.012) * R); c.stroke(); }
+    H.soft(c, 0.5 * R, 0.56 * R, 0.7 * R, '80,60,90', 0.16); } },
+
+{ id:'truffle', name:'金箔松露巧克力', nu:1, lv:10, ...RV, pitch:3400, price:30, soft:5, crisp:4, tint:'#f3e9df', dough:'92,54,40', fill:{ kind:'caramel', amount:0.15 }, sheen:0.06, bump:0.55,
+  desc:'大师款。一颗手工松露巧克力，滚满可可粉，顶上贴一片金箔。一捏可可粉扑地扬起、巧克力壳酥酥碎开，再捏爆出一大坨流心海盐焦糖。',
+  inside: blobIn(0, 0.03, 0.84, 0.05, 1.7),
+  paint(c, R, r){ H.base(c, R, ['#6c4434', '#4a2a1e', '#2a140c'], -0.3, -0.3, 1.4);
+    // 可可粉：厚厚一层哑光的粉，深浅不匀
+    H.mottle(c, R, r, 44, ['128,84,62', '92,58,42', '150,104,80'], 0.08, 0.22, 0.5, 0.95);
+    H.grain(c, R, r, 6500, ['#8c5c44', '#aa765a', '#5a3424', '#c4947a'], 0.002, 0.007, 0.95, 0.25, 0.7);
+    // 金箔：一片皱巴巴的薄片，折痕亮一道暗一道
+    c.save(); c.translate(0.06 * R, -0.24 * R); c.rotate(0.3);
+    const pg = []; for (let k = 0; k < 13; k++){ const a = k / 13 * TAU, q = (0.17 + r() * 0.1) * R; pg.push([Math.cos(a) * q * 1.25, Math.sin(a) * q]); }
+    const pth = (dx, dy) => { c.beginPath(); pg.forEach(([px, py], j) => j ? c.lineTo(px + dx, py + dy) : c.moveTo(px + dx, py + dy)); c.closePath(); };
+    c.fillStyle = 'rgba(30,12,4,.35)'; pth(0.012 * R, 0.016 * R); c.fill();
+    const g = c.createLinearGradient(-0.2 * R, -0.15 * R, 0.2 * R, 0.15 * R); g.addColorStop(0, '#fff4b8'); g.addColorStop(0.3, '#ecc040'); g.addColorStop(0.55, '#b8821a'); g.addColorStop(0.8, '#f6d460'); g.addColorStop(1, '#c8901e');
+    c.fillStyle = g; pth(0, 0); c.fill(); c.save(); pth(0, 0); c.clip(); c.lineCap = 'round';
+    for (let i = 0; i < 20; i++){ const x = (r() - 0.5) * 0.5 * R, y = (r() - 0.5) * 0.36 * R, l = (0.03 + r() * 0.07) * R, a = r() * TAU;
+      c.strokeStyle = r() < 0.5 ? 'rgba(120,76,6,.5)' : 'rgba(255,250,214,.75)'; c.lineWidth = (0.004 + r() * 0.005) * R; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); c.stroke(); }
+    c.restore(); H.sparkle(c, -0.06 * R, -0.04 * R, 0.05 * R, 0.85); c.restore();
+    H.soft(c, 0.42 * R, 0.52 * R, 0.62 * R, '16,6,2', 0.35); } },
+
 // ---------- 红薯：这两年最火的那种，紫红的薯皮一捏裂成一块块，橙红的流心从缝里挤出来 ----------
 { id:'yam', name:'流心烤红薯', yam:1, mat:'slime', wax:0.78, crack:1.35, pitch:2600, price:20, soft:5, crisp:5, tint:'#ffe7d9', dough:'255,140,44', core:'paste', fill:{ kind:'milk', amount:0.14 }, sheen:0.2, bump:0.5,
   desc:'这两年最火的那款。紫红色的烤红薯皮，一按“咔”地裂成一大块一大块，露出橙红的薯心；一直捏，奶白的炼乳流心整根爆出来。',
@@ -160,7 +328,7 @@ const ITEMS = [
   paint(c, R, r){ H.yamSkin(c, R, r, YAM(1.14, 0.5, 0.08, -0.36, 5.7), { light:'#a24a46', mid:'#80303a', dark:'#5e2028', deep:'#40121c', blot:['#4a1620', '#9a4a40', '#6a3a28', '#b0584e'], char:10, syrup:5 }); } },
 
 // ---------- 第 16 版新款：抖音上正火的夜光捏捏（必须装在袋子里捏）、液态玻璃、脆皮吐司、黄油小面包 ----------
-{ id:'bluetears', name:'蓝眼泪夜光捏捏', nu:1, bag:'clear', glow:'70,160,255', mat:'slime', glassy:1, wax:0.6, crack:0.9, pitch:4100, price:26, soft:5, crisp:4, tint:'#e2f1ff', dough:'226,242,255', core:'water', fill:{ kind:'bluetears', amount:0.12 }, sheen:0.5, bump:0.06, z:0.74, plump:1.1,
+{ id:'bluetears', name:'蓝眼泪夜光捏捏', bag:'clear', glow:'70,160,255', mat:'slime', glassy:1, wax:0.6, crack:0.9, pitch:4100, price:26, soft:5, crisp:4, tint:'#e2f1ff', dough:'226,242,255', core:'water', fill:{ kind:'bluetears', amount:0.12 }, sheen:0.5, bump:0.06, z:0.74, plump:1.1,
   desc:'抖音上最近很火的会发光的捏捏，只装在袋子里卖。白天是一块淡蓝、半透明的圆饼，上面嵌着三颗奶黄色的星星和一弯月亮；点“关灯”，整颗在黑暗里泛蓝光、星星月亮发黄绿色的光，越捏越亮，捏到爆开涌出一大坨发光的蓝色水浆。',
   inside:(x, y) => { const a = Math.atan2(y, x); return Math.hypot(x, y * 1.02) < 0.9 * (1 + 0.012 * Math.sin(6 * a + 0.7) + 0.008 * Math.sin(11 * a + 2)); },
   hmap:(x, y) => 1 + 0.24 * tearShape(x, y),
@@ -185,7 +353,7 @@ const ITEMS = [
     H.glint(c, R, -0.42, -0.5, 0.3, 0.09, -0.6, 0.75); H.glint(c, R, 0.5, 0.42, 0.12, 0.04, -0.6, 0.4);
     H.sparkle(c, -0.3 * R, -0.58 * R, 0.05 * R, 0.8); } },
 
-{ id:'liquidglass', name:'液态玻璃蛋黄', nu:1, mat:'slime', glassy:1, wax:0.64, crack:0.85, pitch:4700, price:24, soft:5, crisp:5, tint:'#e8f6f5', dough:'232,246,244', core:'water', fill:{ kind:'yolk', amount:0.13 }, sheen:0.65, bump:0.04, z:0.92, plump:1.22,
+{ id:'liquidglass', name:'液态玻璃蛋黄', mat:'slime', glassy:1, wax:0.64, crack:0.85, pitch:4700, price:24, soft:5, crisp:5, tint:'#e8f6f5', dough:'232,246,244', core:'water', fill:{ kind:'yolk', amount:0.13 }, sheen:0.65, bump:0.04, z:0.92, plump:1.22,
   desc:'抖音上正火的“液态玻璃”：整颗透明得像一滴玻璃，正中间悬着一颗溏心蛋黄。壳脆得像糖玻璃，一按“咔”地爬满裂纹；捏到最后蛋黄一破，橙黄的蛋液涌出来。',
   inside:(x, y) => x * x + (y - 0.02) ** 2 < 0.84 * 0.84,
   hmap:(x, y) => 1 + 0.06 * Math.exp(-(x * x + (y - 0.06) ** 2) / 0.09),
@@ -205,7 +373,7 @@ const ITEMS = [
       c.strokeStyle = 'rgba(150,175,182,.5)'; c.lineWidth = Math.max(0.6, b * 0.25); c.beginPath(); c.arc(x, y, b, 0, TAU); c.stroke(); H.dot(c, x - b * 0.35, y - b * 0.35, b * 0.3, 'rgba(255,255,255,.9)'); }
     H.glint(c, R, -0.36, -0.46, 0.32, 0.1, -0.7, 0.9); H.glint(c, R, 0.46, 0.4, 0.14, 0.04, -0.7, 0.5); H.sparkle(c, -0.26 * R, -0.56 * R, 0.06 * R, 0.9); } },
 
-{ id:'ambertoast', name:'琥珀脆皮吐司', nu:1, mat:'crust', glassy:1, wax:0.9, crack:0.8, pitch:4300, price:22, soft:4, crisp:5, tint:'#fbe8c8', dough:'255,248,232', core:'cloud', fill:{ kind:'jam', amount:0.12 }, sheen:0.55, bump:0.1, z:0.64, plump:1.05,
+{ id:'ambertoast', name:'琥珀脆皮吐司', mat:'crust', glassy:1, wax:0.9, crack:0.8, pitch:4300, price:22, soft:4, crisp:5, tint:'#fbe8c8', dough:'255,248,232', core:'cloud', fill:{ kind:'jam', amount:0.12 }, sheen:0.55, bump:0.1, z:0.64, plump:1.05,
   desc:'最近火起来的“脆皮吐司”：吐司片上烤出一层琥珀色的焦糖脆壳，亮得能照出人影。一按“咔嚓”裂成一片片糖玻璃，下面是雪白松软的吐司芯；捏到最后，红红的草莓酱挤出来。',
   inside:TOAST,
   paint(c, R, r){ H.base(c, R, ['#c88a46', '#a1612a', '#70401a'], -0.2, -0.4, 1.5); const pts = outline(TOAST, 0, 0.1);
@@ -221,7 +389,7 @@ const ITEMS = [
     H.emboss(c, R, () => shapePath(c, R, pts, 0, 0.1, 0.09), 0.014, 'rgba(80,36,8,.45)', 'rgba(255,226,160,.5)');
     H.glint(c, R, -0.3, -0.42, 0.34, 0.08, -0.5, 0.85); H.glint(c, R, 0.24, 0.3, 0.2, 0.05, -0.5, 0.5); H.sparkle(c, -0.42 * R, -0.46 * R, 0.06 * R, 0.85); } },
 
-{ id:'butterroll', name:'海盐黄油小面包', nu:1, mat:'cloud', wax:0.5, crack:0.85, pitch:3200, price:18, soft:5, crisp:4, tint:'#fdecd0', dough:'255,244,214', core:'cloud', fill:{ kind:'milk', amount:0.13 }, sheen:0.4, bump:0.18, z:0.9,
+{ id:'butterroll', name:'海盐黄油小面包', mat:'cloud', wax:0.5, crack:0.85, pitch:3200, price:18, soft:5, crisp:4, tint:'#fdecd0', dough:'255,244,214', core:'cloud', fill:{ kind:'milk', amount:0.13 }, sheen:0.4, bump:0.18, z:0.9,
   desc:'最近很火的黄油小面包：刷了蛋液烤得油亮金黄，顶上一道开口淌着化开的黄油，撒着几粒海盐。软软一捏就扁下去，表皮“嚓”地裂开，最后挤出一大坨雪白的炼乳。',
   inside:eggIn(0, 0.04, 0.6, 0.92, Math.PI / 2, 0.06),
   hmap:(x, y) => 1 - 0.2 * Math.exp(-((y - ROLL_SL(x)) ** 2) / 0.003) * Math.max(0, 1 - (x / 0.62) ** 2),
@@ -243,7 +411,7 @@ const ITEMS = [
     H.glint(c, R, -0.32, -0.32, 0.3, 0.08, -0.35, 0.7); H.glint(c, R, 0.42, -0.24, 0.14, 0.04, -0.35, 0.45); } },
 
 // ---------- 第 16 版新款（二）：抖音博主吐司椰椰点赞最高的恐龙蛋，和小萌萌哥测评里几家店的招牌款 ----------
-{ id:'dinoegg', name:'爆浆恐龙蛋', nu:1, mat:'crust', wax:0.86, crack:1.2, pitch:3500, price:26, soft:5, crisp:5, tint:'#fbefe6', dough:'255,250,244', core:'cream', fill:{ kind:'dinogoo', amount:0.18 }, sheen:0.3, bump:0.22, z:1.05, plump:1.3,
+{ id:'dinoegg', name:'爆浆恐龙蛋', mat:'crust', wax:0.86, crack:1.2, pitch:3500, price:26, soft:5, crisp:5, tint:'#fbefe6', dough:'255,250,244', core:'cream', fill:{ kind:'dinogoo', amount:0.18 }, sheen:0.3, bump:0.22, z:1.05, plump:1.3,
   desc:'抖音博主吐司椰椰最近点赞最高的一条：一只巨大的恐龙蛋，奶白的蛋壳上晕着水彩一样的蜜桃粉和湖蓝。壳薄而脆，一捏裂成一大片一大片白色的壳；里面憋着满满一大坨亮橙色的浆，捏破的一瞬间整颗涌出来。',
   inside:eggIn(0, 0.04, 0.66, 0.94, -0.22, 0.16),
   paint(c, R, r){ H.base(c, R, ['#fdf8f0', '#f1e6d8', '#dccdb9'], -0.3, -0.4, 1.5);
@@ -257,7 +425,7 @@ const ITEMS = [
     H.grain(c, R, r, 500, ['#c9b8a2', '#fffaf2', '#e8a888'], 0.002, 0.006, 1.0, 0.1, 0.35);
     H.glint(c, R, -0.26, -0.46, 0.26, 0.1, -0.7, 0.45); } },
 
-{ id:'flossbun', name:'咸蛋黄肉松小贝', nu:1, mat:'cloud', wax:0.55, crack:0.9, pitch:3000, price:22, soft:5, crisp:4, tint:'#fff1d2', dough:'255,248,226', core:'cloud', fill:{ kind:'cream', amount:0.13 }, sheen:0.3, bump:0.45, z:0.92,
+{ id:'flossbun', name:'咸蛋黄肉松小贝', mat:'cloud', wax:0.55, crack:0.9, pitch:3000, price:22, soft:5, crisp:4, tint:'#fff1d2', dough:'255,248,226', core:'cloud', fill:{ kind:'cream', amount:0.13 }, sheen:0.3, bump:0.45, z:0.92,
   desc:'捏捏店豆思思的招牌款：圆圆一颗小贝，顶上刷得油亮的咸蛋黄，四周滚满金黄蓬松的肉松。一捏肉松簌簌往下掉、蛋黄壳裂开，挤到最后涌出一大坨雪白的沙拉奶油。',
   inside:(x, y) => x * x + (y - 0.02) ** 2 < 0.82 * 0.82,
   hmap:(x, y) => { const d = Math.hypot(x, y - 0.02); return 1 + 0.05 * Math.sin(d * 40 + Math.atan2(y, x) * 7) * Math.min(1, Math.max(0, (d - 0.42) / 0.1)); },
@@ -272,7 +440,7 @@ const ITEMS = [
       c.quadraticCurveTo(x * R + Math.cos(b + 1) * l * 0.6, y * R + Math.sin(b + 1) * l * 0.6, x * R + Math.cos(b) * l, y * R + Math.sin(b) * l); c.stroke(); }
     c.globalAlpha = 1; H.glint(c, R, -0.14, -0.2, 0.16, 0.06, -0.6, 0.7); } },
 
-{ id:'strawcake', name:'草莓奶油蛋糕', nu:1, mat:'cloud', wax:0.45, crack:0.85, pitch:3400, price:24, soft:5, crisp:4, tint:'#fff0f2', dough:'255,232,186', core:'cloud', fill:{ kind:'jam', amount:0.13 }, sheen:0.28, bump:0.2, z:0.86, plump:1.12,
+{ id:'strawcake', name:'草莓奶油蛋糕', mat:'cloud', wax:0.45, crack:0.85, pitch:3400, price:24, soft:5, crisp:4, tint:'#fff0f2', dough:'255,232,186', core:'cloud', fill:{ kind:'jam', amount:0.13 }, sheen:0.28, bump:0.2, z:0.86, plump:1.12,
   desc:'捏捏店有点甜捏的招牌：一只圆圆的草莓奶油小蛋糕，雪白的鲜奶油上裱了一圈花，顶上两颗切半的草莓。奶油壳一按就碎，露出金黄的蛋糕胚；一直捏，红红的草莓酱整坨挤出来。',
   inside:(x, y) => x * x + (y - 0.02) ** 2 < 0.86 * 0.86,
   hmap:(x, y) => { let v = 0; for (const [cx, cy, rx, ry, a] of CAKE_ST){ const ca = Math.cos(a), sa = Math.sin(a), u = ((x - cx) * ca + (y - cy) * sa) / rx, w = (-(x - cx) * sa + (y - cy) * ca) / ry; v = Math.max(v, Math.sqrt(Math.max(0, 1 - u * u - w * w))); }
@@ -294,7 +462,7 @@ const ITEMS = [
       c.fillStyle = 'rgba(255,255,255,.75)'; c.beginPath(); c.ellipse(-0.35, -0.42, 0.3, 0.12, -0.5, 0, TAU); c.fill(); c.restore(); }
     H.speck(c, R, r, 120, ['rgba(255,255,255,.7)'], 0.003, 0.007, 0.8); } },
 
-{ id:'peachmochi', name:'桃桃麻薯团', nu:1, mat:'mochi', wax:0.5, crack:0.85, pitch:3300, price:22, soft:5, crisp:4, tint:'#ffe9ee', dough:'255,248,244', core:'mochi', fill:{ kind:'custard', amount:0.13 }, sheen:0.3, bump:0.18, z:0.9,
+{ id:'peachmochi', name:'桃桃麻薯团', mat:'mochi', wax:0.5, crack:0.85, pitch:3300, price:22, soft:5, crisp:4, tint:'#ffe9ee', dough:'255,248,244', core:'mochi', fill:{ kind:'custard', amount:0.13 }, sheen:0.3, bump:0.18, z:0.9,
   desc:'捏捏店桃小里里的招牌：四颗挤在一起的蜜桃麻薯团，顶上是一抹桃红，往下渐渐变成奶白，像熟透的桃子。糯叽叽一捏就拉开，粉色的壳裂成小片，最后挤出金黄的卡仕达。',
   inside:(x, y) => PEACHB.some(([cx, cy, rr]) => (x - cx) ** 2 + (y - cy) ** 2 < rr * rr),
   hmap:(x, y) => { let m = 0; for (const [cx, cy, rr] of PEACHB){ const d = ((x - cx) ** 2 + (y - cy) ** 2) / (rr * rr); if (d < 1) m = Math.max(m, Math.sqrt(1 - d)); } return 0.5 + 0.5 * m; },
@@ -308,7 +476,7 @@ const ITEMS = [
     // 薄薄一层防粘的粉
     H.grain(c, R, r, 700, ['#ffffff', '#fbe4e8'], 0.002, 0.006, 0.9, 0.2, 0.5); } },
 
-{ id:'chocobomb', name:'黑巧爆浆球', nu:1, mat:'crust', wax:0.96, crack:1.25, pitch:3900, price:24, soft:4, crisp:5, tint:'#f3e6dc', dough:'252,249,245', core:'cloud', fill:{ kind:'milk', amount:0.14 }, sheen:0.62, bump:0.08, z:1.0, plump:1.25,
+{ id:'chocobomb', name:'黑巧爆浆球', mat:'crust', wax:0.96, crack:1.25, pitch:3900, price:24, soft:4, crisp:5, tint:'#f3e6dc', dough:'252,249,245', core:'cloud', fill:{ kind:'milk', amount:0.14 }, sheen:0.62, bump:0.08, z:1.0, plump:1.25,
   desc:'捏捏店 O椰耶的开箱第一颗：一整颗亮得反光的黑巧克力球，表面几个小气孔。壳硬，一按“咔”地裂成几大块，露出雪白的棉花糖芯；接着捏，一大坨奶白的炼乳从缝里涌出来。',
   inside:(x, y) => x * x + (y - 0.02) ** 2 < 0.86 * 0.86,
   paint(c, R, r){ H.base(c, R, ['#7a452a', '#552a17', '#341a0d', '#241008'], -0.3, -0.4, 1.4);
@@ -1250,14 +1418,19 @@ const ITEMS = [
 
 ];
 
+// 分类：按“它是什么”分，逛起来最顺手；没列出来的都算甜点
+const CAT = { fruit: 'xmasapple blueberry grape pear watermelon pitaya lemon durian mangosteen cherry lychee orange avocado kiwi strawberry mango persimmon peach haw tanghulu candyapple',
+  snack: 'yam chestnut ube candied liquidglass tomato sausage noodle corn potato cheese quail xlb saltegg friedegg takoyaki lizi',
+  idea: 'bluetears dinoegg foam catpaw snowball pearlshell' };
+for (const d of ITEMS){ d.cat = d.idea ? 'idea' : 'sweet'; for (const k in CAT) if (CAT[k].split(' ').includes(d.id)) d.cat = k; }
 // 一律不画脸：所有捏捏都照着真东西做
 for (const d of ITEMS){ const p = d.paint; d.paint = (c, R, r) => { H.noFace = true; try { p(c, R, r); } finally { H.noFace = false; } }; }
 // 下架的旧款：老链接、老篮子里的会换成对应的新款
 const ALIAS = { cat:'croissant', frog:'candyapple', duck:'saltegg', puppy:'lizi', penguin:'friedegg', carrot:'tanghulu', matcha:'mooncake', bear:'yolkpastry', bunny:'brulee', elephant:'ice',
   dream:'geode', sheep:'mud', girl:'chocobar', snowman:'butter', unicorn:'lavarock', star:'takoyaki', fishball:'takoyaki',
   toast:'cheese', cupcake:'strawberry', cake:'strawberry', ornament:'persimmon', lava:'chocobar', chocoball:'chocobar', icepop:'kiwi', bobacup:'brownmilk', galaxy:'catpaw', snow:'snowball', taro:'ube' };
-// 货架顺序：红薯 → 吃的（新款在前）→ 创意款 → 隐藏款
-const rank = d => d.yam ? 0 : d.lock ? 4 : d.nu ? 1 : d.idea ? 3 : 2; ITEMS.sort((a, b) => rank(a) - rank(b));
+// 货架顺序：新品（按解锁等级）→ 红薯 → 吃的 → 创意款 → 隐藏款
+const rank = d => d.nu ? 0 : d.yam ? 1 : d.lock ? 4 : d.idea ? 3 : 2; ITEMS.sort((a, b) => rank(a) - rank(b) || (a.nu && b.nu ? (a.lv || 1) - (b.lv || 1) : 0));
 
 window.CP_ITEMS = ITEMS; window.CP_ALIAS = ALIAS; window.CP_H = H;
 })();

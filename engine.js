@@ -129,7 +129,12 @@ const FILL = {
   haw:     { label: '山楂酱', col: '172,24,32', yld: 0.28, flow: 1.05, gloss: 0.82, shin: 52, sss: 0.55, bits: ['110,8,18', '214,70,64'] },
   cheesefoam:{ label: '芝士奶盖', col: '255,240,198', yld: 0.52, flow: 0.85, gloss: 0.3, shin: 18, sss: 0.3 },
   egg:     { label: '嫩炒蛋', col: '255,204,58', yld: 0.46, flow: 0.9, gloss: 0.45, shin: 26, sss: 0.3, bits: ['255,236,150', '236,160,30'] },
-  osmanthus:{ label: '桂花冰糖浆', col: '234,148,28', yld: 0.1, flow: 1.4, gloss: 0.95, shin: 68, sss: 0.8, bits: ['255,198,60', '206,112,8'] }
+  osmanthus:{ label: '桂花冰糖浆', col: '234,148,28', yld: 0.1, flow: 1.4, gloss: 0.95, shin: 68, sss: 0.8, bits: ['255,198,60', '206,112,8'] },
+  cherry:  { label: '酒渍樱桃酱', col: '196,16,48', yld: 0.18, flow: 1.25, gloss: 0.88, shin: 50, sss: 0.7, bits: ['110,4,22', '236,64,92'] },
+  marsh:   { label: '拉丝棉花糖', col: '255,253,248', yld: 0.5, flow: 0.85, gloss: 0.42, shin: 24, sss: 0.45 },
+  honey:   { label: '蜂蜜', col: '236,146,16', yld: 0.08, flow: 1.5, gloss: 0.96, shin: 70, sss: 0.9 },
+  fizz:    { label: '紫色泡泡', col: '164,92,236', yld: 0.4, flow: 0.95, gloss: 0.5, shin: 30, sss: 0.4, glitter: 1 },
+  caramel: { label: '海盐焦糖', col: '224,136,36', yld: 0.14, flow: 1.3, gloss: 0.92, shin: 60, sss: 0.75 }
 };
 
 // 芯里拌的料：只有壳裂开、掉皮、揉开的地方才露出来（越捏越能发现里面藏着什么）
@@ -175,7 +180,8 @@ const BAGS = {
   clear:  { label: 'PE 食品袋', icon: '🛍', say: '咔啦咔啦脆响，越捏褶子越多', film: 0.05, hi: 0.5, crease: 0.55 },
   frost:  { label: '肤感磨砂袋', icon: '☁', say: '沙沙的闷响，按住的地方变透明', film: 0.5, hi: 0.12, crease: 0.25, frosted: 1 },
   bubble: { label: '泡泡袋', icon: '🫧', say: '一按“啪”破一个泡泡', film: 0.05, hi: 0.35, crease: 0.2, bubbles: 1 },
-  holo:   { label: '镭射袋', icon: '✨', say: '哗啦哗啦像锡纸，闪彩虹光', film: 0.07, hi: 0.6, crease: 0.5, holo: 1 }
+  holo:   { label: '镭射袋', icon: '✨', say: '哗啦哗啦像锡纸，闪彩虹光', film: 0.07, hi: 0.6, crease: 0.5, holo: 1 },
+  gold:   { label: '金箔袋', icon: '✨', say: '哗啦哗啦像锡纸，闪金光', film: 0.07, hi: 0.66, crease: 0.55, holo: 1, gold: 1, lv: 6 }
 };
 
 const bodyCache = new Map();
@@ -909,7 +915,7 @@ const Snd = { on: true, c: null, px: 0, pm: 1,
   bag(kind, n){ if (!this.ok() || kind === 'none') return; const t = this.c.currentTime; n = Math.min(14, n);
     for (let i = 0; i < n; i++){ const tt = t + Math.random() * 0.05;
       if (kind === 'frost') this.grain(tt, 900 + Math.random() * 1500, 1 + Math.random(), 0.07 + Math.random() * 0.08, 0.01 + Math.random() * 0.016, 'bandpass');
-      else if (kind === 'holo') this.grain(tt, 3800 + Math.random() * 5200, 9 + Math.random() * 14, 0.1 + Math.random() * 0.14, 0.006 + Math.random() * 0.01, 'bandpass');
+      else if (kind === 'holo' || kind === 'gold') this.grain(tt, 3800 + Math.random() * 5200, 9 + Math.random() * 14, 0.1 + Math.random() * 0.14, 0.006 + Math.random() * 0.01, 'bandpass');
       else this.grain(tt, 2400 + Math.random() * 4200, 0.7 + Math.random() * 2, (kind === 'bubble' ? 0.06 : 0.09) + Math.random() * 0.12, 0.002 + Math.random() * 0.006, 'highpass'); } },
   pop(){ if (!this.ok()) return; const t = this.c.currentTime; this.grain(t, 1600, 0.7, 0.5, 0.012, 'highpass'); this.tone(t, 900 + Math.random() * 300, 240, 0.22, 0.03); this.grain(t + 0.004, 420, 1, 0.25, 0.035, 'lowpass'); },
   // 珠子：挤出来“啵”、掉桌上“嗒”、在桌上弹“叮嗒”；泡沫粒按扁“咔”
@@ -967,7 +973,7 @@ function buzz(ms){ try { const ua = navigator.userActivation; if (ua && !ua.hasB
 // ---------- 捏捏台 ----------
 class Stage {
   constructor(els, cb){ this.glc = els.gl; this.fx = els.fx; this.cb = cb; this.fxx = this.fx.getContext('2d'); this.view = new GLView(this.glc); this.ok = this.view.ok;
-    window.CP.stage = this; this.fingers = new Map(); this.falling = []; this.table = []; this.absorb = []; this.flashes = []; this.texts = []; this.bagId = 'none'; this.bub = []; this.marks = []; this.snaps = []; this.lastWet = 0; this.lastBag = 0; this.parts = []; this.ripples = []; this.combo = 0; this.comboT = -9; this.cbig = 0; this.mile = 0; this.crushes = 0; this.t = 0; this.shake = 0; this.lastSay = -9; this.presses = 0; this.g = 'poke'; this.lastLand = 0; this.mists = [];
+    window.CP.stage = this; this.fingers = new Map(); this.falling = []; this.table = []; this.absorb = []; this.flashes = []; this.texts = []; this.bagId = 'none'; this.perk = {}; this.bub = []; this.marks = []; this.snaps = []; this.lastWet = 0; this.lastBag = 0; this.parts = []; this.ripples = []; this.combo = 0; this.comboT = -9; this.cbig = 0; this.mile = 0; this.crushes = 0; this.t = 0; this.shake = 0; this.lastSay = -9; this.presses = 0; this.g = 'poke'; this.lastLand = 0; this.mists = [];
     this.lite = !!els.lite; this.fxDpr = els.fxDpr || 0; this.fxNew = true; this.fxInk = true; this.dustRev = 0; this.dustInk = false; this.calmN = 0; this.lastTouch = -9;
     this.manual = !!els.manual; this.layoutFn = els.layout || null; this.dprMax = els.dpr || 2; if (this.manual){ this.resize(els.w, els.h); return; }
     const L = e => { const r = this.fx.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
@@ -1220,7 +1226,7 @@ class Stage {
     for (let i = this.texts.length - 1; i >= 0; i--){ const t = this.texts[i]; t.life -= dt * 1.5; t.y -= dt * 40; if (t.life <= 0) this.texts.splice(i, 1); }
     this.shake *= Math.pow(0.001, dt);
     const pct = Math.round((1 - Math.min(1, d.crazed)) * 100); if (pct !== this.lastPct){ this.lastPct = pct; this.cb.onProgress && this.cb.onProgress(pct); }
-    if (!this.done && d.crazed >= 0.9){ this.done = true; buzz([20, 40, 30, 40, 50]); Snd.fanfare(); this.sparkle(this.cx, this.cy - this.R * 0.3, 40);
+    if (!this.done && d.crazed >= 0.9){ this.done = true; buzz([20, 40, 30, 40, 50]); Snd.fanfare(); this.sparkle(this.cx, this.cy - this.R * 0.3, this.perk.big ? 90 : 40);
       this.cb.onDone && this.cb.onDone({ cracks: d.cracks, peels: d.peels, embeds: d.embeds, crushes: this.crushes, combo: this.maxCombo, beads: this.beadsOut, popped: d.popped, fill: d.fill && d.fill.label, presses: this.presses, secs: Math.max(1, Math.round(this.t - this.started)) }); } }
   // ---------- 爽感：戳碎桌上的碎片、碎屑飞溅、连击、里程碑 ----------
   juice(dt, ev){ const d = this.d, def = this.def, R = this.R; let hits = ev.c[0] + ev.c[1] + ev.c[2] + ev.beads.length + ev.foam;
@@ -1238,7 +1244,8 @@ class Stage {
     // 连击：一下接一下不停，就越来越“上头”
     if (hits){ this.combo = this.t - this.comboT < 0.75 ? this.combo + hits : hits; this.comboT = this.t; if (this.combo > this.maxCombo) this.maxCombo = this.combo; const fp = [...this.fingers.values()][0]; if (fp){ this.cx0 = fp.x; this.cy0 = fp.y; }
       const M = [[10, '好酥！'], [25, '停不下来！'], [50, '酥到掉渣！'], [100, '捏捏大师！'], [200, '解压满分！']];
-      for (let i = M.length - 1; i >= 0; i--) if (this.combo >= M[i][0] && this.cbig < M[i][0]){ this.cbig = M[i][0]; this.say(M[i][1], 30 + i * 4); Snd.chime(i + 1); buzz([12, 40, 18]); this.sparkle(this.cx0 ?? this.cx, (this.cy0 ?? this.cy) - 30, 14 + i * 6); break; } }
+      for (let i = M.length - 1; i >= 0; i--) if (this.combo >= M[i][0] && this.cbig < M[i][0]){ this.cbig = M[i][0]; const bg = this.perk.big, bx = this.cx0 ?? this.cx, by = (this.cy0 ?? this.cy) - 30; this.say(M[i][1], (30 + i * 4) * (bg ? 1.2 : 1)); Snd.chime(i + 1); buzz([12, 40, 18]); this.sparkle(bx, by, (14 + i * 6) * (bg ? 2.4 : 1));
+        if (bg){ this.ripple(bx, by + 30, 70 + i * 26); this.ripple(bx, by + 30, 34 + i * 14); } break; } }
     if (this.t - this.comboT > 0.75){ this.combo = 0; this.cbig = 0; }
     // 酥度到 25% / 50% / 75%：叮一声，酥度圈跳一下
     const prog = Math.min(1, d.crazed / 0.9), mi = prog >= 0.75 ? 3 : prog >= 0.5 ? 2 : prog >= 0.25 ? 1 : 0;
@@ -1246,8 +1253,10 @@ class Stage {
     for (let i = this.parts.length - 1; i >= 0; i--){ const q = this.parts[i]; q.life -= dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.vz -= 900 * dt; q.rot += q.vr * dt;
       if (q.z < 0 && q.vz < 0){ if (q.goo){ if (!this.onDough(q.x, q.y)) this.gooDot(q.x, q.y, q.s, q.col, q.vx, q.vy); } else if (q.stay && !this.onDough(q.x, q.y)) this.dustDot(q.x, q.y, q.s * 0.6, q.col); this.parts.splice(i, 1); } else if (q.life <= 0) this.parts.splice(i, 1); }
     for (let i = this.ripples.length - 1; i >= 0; i--){ this.ripples[i].t += dt / 0.35; if (this.ripples[i].t >= 1) this.ripples.splice(i, 1); } }
-  spray(x, y, col, n, sp = 1){ if (this.parts.length > 320) return; for (let i = 0; i < n; i++){ const a = Math.random() * TAU, v = (40 + Math.random() * 150) * sp;
-    this.parts.push({ x, y, z: 2, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.8, vz: 120 + Math.random() * 200 * sp, life: 1.2, col, s: 1.4 + Math.random() * 2.6, rot: Math.random() * TAU, vr: (Math.random() - 0.5) * 20, stay: Math.random() < 0.6 }); } }
+  // 升级解锁的特效：gold=碎渣里混着金色的 big=连击时炸开一大朵
+  setPerks(p){ this.perk = Object.assign({}, p); }
+  spray(x, y, col, n, sp = 1){ if (this.parts.length > 320) return; const gd = this.perk.gold; for (let i = 0; i < n; i++){ const a = Math.random() * TAU, v = (40 + Math.random() * 150) * sp;
+    this.parts.push({ x, y, z: 2, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.8, vz: 120 + Math.random() * 200 * sp, life: 1.2, col: gd && Math.random() < 0.18 ? GOLDS[(Math.random() * 3) | 0] : col, s: 1.4 + Math.random() * 2.6, rot: Math.random() * TAU, vr: (Math.random() - 0.5) * 20, stay: Math.random() < 0.6 }); } }
   goo(x, y, ux, uy, col, n, sp = 1){ if (this.parts.length > 360) return; const a0 = Math.atan2(uy, ux);
     for (let i = 0; i < n; i++){ const a = a0 + (Math.random() - 0.5) * 2.4, v = (90 + Math.random() * 330) * sp;
       this.parts.push({ x, y, z: 4, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.8, vz: 160 + Math.random() * 300 * sp, life: 1.6, col, s: 3 + Math.random() * 6.5 * sp, rot: 0, vr: 0, stay: true, goo: 1 }); } }
@@ -1361,7 +1370,7 @@ class Stage {
       y.globalCompositeOperation = 'source-over'; x.drawImage(fc, 0, 0, this.w, this.h); }
     else { x.fillStyle = `rgba(255,255,255,${B.film})`; x.fillRect(b.x0, b.y0, bw, bh); }
     if (B.holo){ const sh = (this.t * 40) % 360, g = x.createLinearGradient(b.x0, b.y0, b.x1, b.y1);
-      for (let i = 0; i <= 6; i++) g.addColorStop(i / 6, `hsla(${(sh + i * 60) % 360},95%,72%,0.08)`); x.fillStyle = g; x.fillRect(b.x0, b.y0, bw, bh); }
+      for (let i = 0; i <= 6; i++) g.addColorStop(i / 6, B.gold ? `hsla(${40 + 10 * Math.sin((sh + i * 60) / 57)},92%,${60 + 12 * Math.sin((sh + i * 90) / 40)}%,0.13)` : `hsla(${(sh + i * 60) % 360},95%,72%,0.08)`); x.fillStyle = g; x.fillRect(b.x0, b.y0, bw, bh); }
     if (this.hasSmear){ if (this.smDirty && this.t - (this.smT || 0) > 0.09) this.composeSmear(); if (this.smr) x.drawImage(this.smr, 0, 0, this.w, this.h); }
     x.drawImage(this.crv, 0, 0, this.w, this.h);
     // 手指按着的地方，袋子被拽出一圈放射状的褶
@@ -1458,5 +1467,28 @@ class Stage {
 
 // 换下一颗时把上一颗的大贴图扔掉（小游戏内存小）
 function forget(id){ bodyCache.delete(id); bodyPix.delete(id); }
-window.CP = { Stage, Snd, drawThumb, thumb, bodyCanvas, forget, CAN, MAT, GEST, CORE, MAT_CORE, FILL, BAGS, MIX, mixOf, rng, hash, buzz };
+// 捏捏等级：捏完一颗攒经验，升级送捏币、解锁新款 / 袋子 / 特效、换称号（网页版和小游戏共用这一套）
+const GOLDS = ['255,206,72', '255,226,128', '232,170,40'];
+const LV = {
+  need: n => 40 + 30 * (n - 1),   // 从 n 级升到 n+1 级要的经验
+  of(xp){ xp = Math.max(0, xp | 0); let lv = 1; while (xp >= LV.need(lv) && lv < 99){ xp -= LV.need(lv); lv++; } return { lv, cur: xp, need: LV.need(lv), pct: xp / LV.need(lv) }; },
+  TITLES: [[1, '捏捏新手'], [3, '捏捏学徒'], [5, '酥皮能手'], [7, '爆浆达人'], [10, '脆皮大师'], [15, '捏捏宗师']],
+  title(lv){ let t = ''; for (const [k, s] of LV.TITLES) if (lv >= k) t = s; return t; },
+  PERKS: [[3, 'gold', '金色碎屑', '捏碎的渣里混着金色的'], [6, 'bag', '金箔袋', '新袋子，哗啦哗啦闪金光'], [9, 'big', '连击烟花', '连击时炸开一大朵']],
+  perks(lv){ const p = {}; for (const [k, id] of LV.PERKS) if (lv >= k) p[id] = true; return p; },
+  coins: lv => Math.min(80, 10 + 5 * lv),   // 升到 lv 级送的捏币
+  // 捏完一颗得的经验：捏完 20，爆浆 +10，捏碎的块数最多 +20，连击 25/50/100 各 +5/10/15，第一次捏这款 +10；倒放复原后重捏的减半
+  gain(st, o = {}){ const x = 20 + (st.popped ? 10 : 0) + Math.min(20, ((st.crushes | 0) / 8) | 0) + (st.combo >= 100 ? 15 : st.combo >= 50 ? 10 : st.combo >= 25 ? 5 : 0) + (o.first ? 10 : 0);
+    return o.again ? Math.round(x / 2) : x; },
+  // 升到 lv 级拿到的东西
+  rewards(lv, items){ const t = LV.TITLES.find(q => q[0] === lv); return { lv, coins: LV.coins(lv), items: (items || []).filter(d => d.lv === lv), perks: LV.PERKS.filter(p => p[0] === lv), title: t ? t[1] : '' }; },
+  // 加经验：S.xp 加上，返回这次升了几级、一共拿到什么（没升级时 to === from）
+  add(S, x, items){ const a = LV.of(S.xp).lv; S.xp = (S.xp | 0) + x; const b = LV.of(S.xp).lv, out = { x, from: a, to: b, coins: 0, items: [], perks: [], title: '' };
+    for (let l = a + 1; l <= b; l++){ const r = LV.rewards(l, items); out.coins += r.coins; out.items.push(...r.items); out.perks.push(...r.perks); if (r.title) out.title = r.title; }
+    return out; },
+  // 老玩家第一次见到等级：按以前捏过的颗数补经验，不用从 1 级重来
+  init(S){ if (typeof S.xp !== 'number' || !isFinite(S.xp) || S.xp < 0) S.xp = Math.min(1500, (S.played | 0) * 40); }
+};
+
+window.CP = { LV, Stage, Snd, drawThumb, thumb, bodyCanvas, forget, CAN, MAT, GEST, CORE, MAT_CORE, FILL, BAGS, MIX, mixOf, rng, hash, buzz };
 })();
