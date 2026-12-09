@@ -1557,8 +1557,70 @@ const ITEMS = [
 
 ];
 
+// ---- 水果串：一串里每一颗都是单独的小球，各自攒劲、各自爆浆（引擎里 def.lobes）----
+const lobeDome = L => (x, y) => { let m = 0; for (const [cx, cy, rr] of L){ const d = ((x - cx) ** 2 + (y - cy) ** 2) / (rr * rr); if (d < 1) m = Math.max(m, Math.sqrt(1 - d)); } return Math.max(0.06, Math.pow(m, 0.85)); };
+// 画一颗球：底色渐变 + 边上压暗 + 高光；deco 画这种水果自己的纹路
+const ballPaint = (c, R, L, cols, deco, rng) => { for (const [i, lb] of L.entries()){ const [x, y, rr] = lb, X = x * R, Y = y * R, q = rr * R;
+    c.fillStyle = 'rgba(30,10,30,.28)'; c.beginPath(); c.arc(X + 0.025 * R, Y + 0.05 * R, q * 1.02, 0, TAU); c.fill();
+    const g = c.createRadialGradient(X - q * 0.38, Y - q * 0.42, q * 0.08, X, Y, q * 1.05); cols.forEach((k, j) => g.addColorStop(j / (cols.length - 1), k)); c.fillStyle = g; c.beginPath(); c.arc(X, Y, q, 0, TAU); c.fill();
+    if (deco) deco(c, R, lb, i, rng);
+    c.strokeStyle = 'rgba(30,10,30,.3)'; c.lineWidth = 0.014 * R; c.beginPath(); c.arc(X, Y, q * 0.985, 0, TAU); c.stroke();
+    H.soft(c, X - q * 0.32, Y - q * 0.38, q * 0.42, '255,255,255', 0.5); H.glint(c, R, x - rr * 0.36, y - rr * 0.42, rr * 0.3, rr * 0.12, -0.7, 0.9); } };
+const stemPaint = (c, R, ST, col, w) => { c.lineCap = 'round'; for (const [x0, y0, x1, y1] of ST){ c.strokeStyle = 'rgba(30,20,0,.3)'; c.lineWidth = w * R + 0.01 * R; c.beginPath(); c.moveTo(x0 * R + 0.01 * R, y0 * R + 0.015 * R); c.lineTo(x1 * R + 0.01 * R, y1 * R + 0.015 * R); c.stroke();
+    c.strokeStyle = col; c.lineWidth = w * R * 1.5; c.beginPath(); c.moveTo(x0 * R, y0 * R); c.lineTo(x1 * R, y1 * R); c.stroke(); } };
+const exactPath = (c, R, L, ST) => { c.beginPath();   // 球和梗全放进同一条路径（方向一致），一次抠出来
+  for (const [x, y, rr] of L){ c.moveTo((x + rr) * R, y * R); c.arc(x * R, y * R, rr * R, 0, TAU); }
+  for (const t of ST){ const w = (t[4] || 0.035) * R, dx = t[2] - t[0], dy = t[3] - t[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l * w, ny = dx / l * w, X0 = t[0] * R, Y0 = t[1] * R, X1 = t[2] * R, Y1 = t[3] * R;
+    let q = [[X0 + nx, Y0 + ny], [X1 + nx, Y1 + ny], [X1 - nx, Y1 - ny], [X0 - nx, Y0 - ny]], ar = 0; for (let i = 0; i < 4; i++){ const u = q[i], v = q[(i + 1) % 4]; ar += u[0] * v[1] - v[0] * u[1]; } if (ar < 0) q = q.reverse();
+    c.moveTo(q[0][0], q[0][1]); for (let i = 1; i < 4; i++) c.lineTo(q[i][0], q[i][1]); c.closePath();
+    c.moveTo(X0 + w, Y0); c.arc(X0, Y0, w, 0, TAU); c.moveTo(X1 + w, Y1); c.arc(X1, Y1, w, 0, TAU); } };
+const exactCut = (c, R, L, ST) => { c.save(); c.globalCompositeOperation = 'destination-in'; c.fillStyle = '#000'; exactPath(c, R, L, ST); c.fill(); c.restore(); };
+const FRUIT = o => { const L = o.lobes, ST = o.stems || [];
+  return Object.assign({ nu:1, mat:'slime', wax:0.55, crack:0.7, soft:5, crisp:4, z:0.85, sheen:0.5, bump:0.1, lobes:L, stems:ST,
+    inside:(x, y) => L.some(([cx, cy, rr]) => (x - cx) ** 2 + (y - cy) ** 2 < rr * rr) || ST.some(t => seg(x, y, t[0], t[1], t[2], t[3], t[4] || 0.035)), hmap:lobeDome(L) }, o.def,
+    { paint(c, R, r){ o.paint(c, R, r, L, ST); exactCut(c, R, L, ST); },
+      mask(c, R){ c.fillStyle = '#000'; exactPath(c, R, L, ST); c.fill(); } }); };   // mask：小游戏用预先画好的皮时，按这条精确的形状抠（外圈轮廓会把梗和梗之间的空隙也算进去）
+// 每一颗都是独立的个体：球和球之间留着缝，各有各的梗，各捏各的、各爆各的（lobes = 每一颗 [x, y, 半径]，stems = 每颗自己的梗 [x0, y0, x1, y1, 宽]，不连在一起）
+const GRAPE_L = [[-0.7, -0.3, 0.3], [0, -0.34, 0.3], [0.7, -0.3, 0.3], [-0.35, 0.34, 0.3], [0.35, 0.34, 0.3]];
+const GRAPE_ST = GRAPE_L.map(([x, y, r]) => [x, y - r * 0.8, x + 0.03, y - r * 1.24, 0.03]);
+const BLUEB_L = [[-0.5, -0.42, 0.34], [0.46, -0.5, 0.34], [-0.3, 0.4, 0.34], [0.62, 0.28, 0.34]];
+const CHERR_L = [[-0.52, 0.3, 0.4], [0.52, 0.3, 0.4]];
+const CHERR_ST = [[-0.52, -0.06, -0.36, -0.7, 0.035], [0.52, -0.06, 0.36, -0.7, 0.035]];
+const LYCHE_L = [[-0.45, 0.28, 0.4], [0.45, 0.28, 0.4], [0, -0.5, 0.4]];
+const TOMAT_L = [[-0.99, 0.18, 0.26], [-0.33, 0.05, 0.26], [0.33, 0.05, 0.26], [0.99, 0.18, 0.26]];
+ITEMS.push(
+FRUIT({ lobes: GRAPE_L, stems: GRAPE_ST,
+  def:{ id:'grapebunch', name:'葡萄串串爆', cat:'fruit', core:'water', pitch:3500, price:26, tint:'#efe4fa', dough:'222,238,160', fill:{ kind:'juice', col:'170,90,220', label:'葡萄汁', amount:0.15 },
+    desc:'一整串葡萄，五颗各是各的：先捏第一颗，“啵”地爆出紫色的葡萄汁；再捏第二颗、第三颗……每一颗都有自己的汁，一颗一颗捏完才算一串。' },
+  paint(c, R, r, L, ST){ c.clearRect(-1.4 * R, -1.4 * R, 2.8 * R, 2.8 * R); H.base(c, R, ['#9a62d8', '#6a30aa', '#3a1478'], -0.3, -0.3, 1.5); stemPaint(c, R, ST, '#6c8a3a', 0.05);
+    ballPaint(c, R, L, ['#ead0fb', '#b680ec', '#8444c8', '#521e90'], (c, R, [x, y, rr]) => { H.grain(c, R, r, 0, ['#fff'], 0.002, 0.005); H.soft(c, x * R, (y + rr * 0.1) * R, rr * 0.8 * R, '255,255,255', 0.16); H.dot(c, x * R, (y + rr * 0.78) * R, 0.012 * R, 'rgba(40,10,60,.5)'); }, r); } }),
+FRUIT({ lobes: BLUEB_L,
+  def:{ id:'bluebunch', name:'蓝莓四连爆', cat:'fruit', core:'cloud', pitch:3600, price:24, tint:'#e8ecfa', dough:'240,236,252', fill:{ kind:'juice', col:'70,84,190', label:'蓝莓汁', amount:0.14 },
+    desc:'四颗胖胖的蓝莓，各是各的，每颗头顶一个小皇冠。一颗一颗按，每颗都“噗”地爆出自己的蓝莓汁，先爆哪颗你说了算。' },
+  paint(c, R, r, L){ H.base(c, R, ['#7c92e0', '#4a5cb8', '#27327c'], -0.3, -0.3, 1.5);
+    ballPaint(c, R, L, ['#cbd6ff', '#869cec', '#4c60c6', '#28358c'], (c, R, [x, y, rr]) => { H.soft(c, x * R, y * R, rr * 0.9 * R, '230,236,255', 0.22);
+      c.fillStyle = 'rgba(20,24,70,.7)'; c.beginPath(); for (let k = 0; k < 10; k++){ const a = -Math.PI / 2 + k * Math.PI / 5, q = (k % 2 ? 0.1 : 0.2) * rr * R; c.lineTo(x * R + Math.cos(a) * q, (y - rr * 0.1) * R + Math.sin(a) * q); } c.closePath(); c.fill(); }, r); } }),
+FRUIT({ lobes: CHERR_L, stems: CHERR_ST,
+  def:{ id:'cherrypair', name:'双生樱桃爆', cat:'fruit', core:'water', pitch:3800, price:22, tint:'#fbe4e6', dough:'255,226,226', fill:{ kind:'jam', label:'樱桃酱', amount:0.15 },
+    desc:'一对双生樱桃，各有各的梗，红得发亮。左边一颗、右边一颗，各捏各的，每颗都能爆出酸酸甜甜的樱桃酱。' },
+  paint(c, R, r, L, ST){ H.base(c, R, ['#e84a52', '#b81c2c', '#6a0a18'], -0.3, -0.3, 1.5); stemPaint(c, R, ST, '#5f8a34', 0.045);
+    ballPaint(c, R, L, ['#ffb8aa', '#f2606a', '#c42440', '#7c0e20'], (c, R, [x, y, rr]) => { H.soft(c, x * R, (y + rr * 0.15) * R, rr * 0.9 * R, '255,120,110', 0.18); H.dot(c, x * R, (y - rr * 0.86) * R, 0.018 * R, 'rgba(60,10,10,.55)'); }, r); } }),
+FRUIT({ lobes: LYCHE_L,
+  def:{ id:'lychee3', name:'荔枝三兄弟', cat:'fruit', mat:'crust', wax:0.72, crack:1.0, core:'cloud', pitch:3300, price:24, tint:'#fdeaea', dough:'255,251,244', fill:{ kind:'lychee', amount:0.15 },
+    desc:'三颗红彤彤的荔枝，壳上一粒粒小凸起。壳脆，一按“咔”地裂开，里面是雪白的荔枝肉，接着捏，清甜的荔枝汁一股股涌出来。每颗都能单独剥。' },
+  paint(c, R, r, L){ H.base(c, R, ['#f08a82', '#c9423e', '#8a1c1e'], -0.3, -0.3, 1.5);
+    ballPaint(c, R, L, ['#ffe2d2', '#fa9a90', '#d85a5c', '#862830'], (c, R, [x, y, rr], i, rg) => { for (let k = 0; k < 70; k++){ const a = rg() * TAU, q = Math.sqrt(rg()) * 0.92 * rr; const X = (x + Math.cos(a) * q) * R, Y = (y + Math.sin(a) * q) * R;
+        c.fillStyle = 'rgba(255,200,180,.3)'; c.beginPath(); c.arc(X - 0.004 * R, Y - 0.006 * R, 0.017 * R, 0, TAU); c.fill(); c.fillStyle = 'rgba(80,10,14,.3)'; c.beginPath(); c.arc(X + 0.006 * R, Y + 0.008 * R, 0.014 * R, 0, TAU); c.fill(); } }, r); } }),
+FRUIT({ lobes: TOMAT_L,
+  def:{ id:'tomatotrio', name:'小番茄串串爆', cat:'fruit', core:'water', pitch:3600, price:22, tint:'#fde6dc', dough:'255,226,210', fill:{ kind:'jam', col:'236,70,50', label:'番茄汁', amount:0.14 },
+    desc:'排成一排的四颗小番茄，圆滚滚红通通，每颗都是独立的。每颗都鼓着一包酸甜的番茄汁，捏一颗爆一颗，汁水溅得到处都是。' },
+  paint(c, R, r, L, ST){ H.base(c, R, ['#f26a4a', '#d2381f', '#8a1a0e'], -0.3, -0.3, 1.5); stemPaint(c, R, ST, '#5a8a30', 0.04);
+    ballPaint(c, R, L, ['#ffb496', '#ff6e48', '#da3e20', '#7c160a'], (c, R, [x, y, rr]) => { c.fillStyle = '#4f8a2c'; c.beginPath(); for (let k = 0; k < 10; k++){ const a = -Math.PI / 2 + k * Math.PI / 5, q = (k % 2 ? 0.1 : 0.26) * rr * R; c.lineTo(x * R + Math.cos(a) * q, (y - rr * 0.78) * R + Math.sin(a) * q * 0.55); } c.closePath(); c.fill(); }, r); } })
+);
+
+
 // 分类：按“它是什么”分，逛起来最顺手；没列出来的都算甜点
-const CAT = { fruit: 'passion xmasapple blueberry grape pear watermelon pitaya lemon durian mangosteen cherry lychee orange avocado kiwi strawberry mango persimmon peach haw tanghulu candyapple',
+const CAT = { fruit: 'grapebunch bluebunch cherrypair lychee3 tomatotrio passion xmasapple blueberry grape pear watermelon pitaya lemon durian mangosteen cherry lychee orange avocado kiwi strawberry mango persimmon peach haw tanghulu candyapple',
   snack: 'friedice yam chestnut ube candied liquidglass tomato sausage noodle corn potato cheese quail xlb saltegg friedegg takoyaki lizi',
   idea: 'bluetears dinoegg foam catpaw snowball pearlshell' };
 for (const d of ITEMS){ d.cat = d.idea ? 'idea' : 'sweet'; for (const k in CAT) if (CAT[k].split(' ').includes(d.id)) d.cat = k; }
@@ -1571,5 +1633,5 @@ const ALIAS = { cat:'croissant', frog:'candyapple', duck:'saltegg', puppy:'lizi'
 // 货架顺序：新品（按解锁等级）→ 红薯 → 吃的 → 创意款 → 隐藏款
 const rank = d => d.nu ? 0 : d.yam ? 1 : d.lock ? 4 : d.idea ? 3 : 2; ITEMS.sort((a, b) => rank(a) - rank(b) || (a.nu && b.nu ? (a.lv || 1) - (b.lv || 1) : 0));
 
-window.CP_ITEMS = ITEMS; window.CP_ALIAS = ALIAS; window.CP_H = H;
+window.CP_ITEMS = ITEMS; window.CP_ALIAS = ALIAS; window.CP_H = H; 
 })();
