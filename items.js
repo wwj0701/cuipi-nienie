@@ -261,7 +261,7 @@ const ITEMS = [
     H.soft(c, 0.44 * R, 0.56 * R, 0.6 * R, '120,80,40', 0.2); } },
 
 { id:'kohaku', name:'极光琥珀糖', nu:1, lv:15, ...RV, pitch:4200, price:30, soft:5, crisp:5, tint:'#eeeaf8', dough:'200,180,240', fill:{ kind:'jelly', amount:0.15 }, sheen:0.35, bump:0.3,
-  desc:'日式琥珀糖：一块切成宝石样子的糖，紫、蓝、青、粉一层层晕开，外面结了一层磨砂的糖壳，里面还是软软的晶冻。一捏糖壳咔嚓碎成冰碴，再捏爆出亮晶晶的晶冻芯。',
+  desc:'日式琥珀糖：一块切成宝石样子的糖，紫、蓝、青、粉一层层晕开，外面结了一层磨砂的糖壳，里面还是软软的晶冻。一捏糖壳咔嚓碎成冰碴，再捏爆出一大坨亮晶晶的粉色晶冻。',
   inside:(x, y) => inPoly(x, y, KOHA),
   paint(c, R, r){ // 先铺一层极光渐变：左上紫、中间蓝青、右下粉
     { const g = c.createLinearGradient(-0.9 * R, -0.9 * R, 0.9 * R, 0.9 * R); g.addColorStop(0, '#8a5ae0'); g.addColorStop(0.35, '#4a7ef0'); g.addColorStop(0.6, '#3ec8d8'); g.addColorStop(1, '#f08ac8');

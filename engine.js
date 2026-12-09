@@ -139,7 +139,7 @@ const FILL = {
   icecream:{ label: '草莓冰淇淋', col: '255,162,186', yld: 0.5, flow: 0.8, gloss: 0.25, shin: 16, sss: 0.4, bits: ['206,28,62', '255,232,238'] },
   redbean: { label: '蜜红豆沙', col: '112,28,36', yld: 0.4, flow: 1.0, gloss: 0.5, shin: 30, sss: 0.15, bits: ['66,8,16', '150,46,56'] },
   passion: { label: '百香果肉', col: '255,184,22', yld: 0.14, flow: 1.35, gloss: 0.88, shin: 60, sss: 0.6, bits: ['26,16,8', '50,32,12'] },
-  jelly:   { label: '晶冻', col: '120,214,255', yld: 0.3, flow: 1.0, gloss: 0.92, shin: 70, sss: 0.75, glitter: 1 }
+  jelly:   { label: '粉色晶冻', col: '255,104,176', yld: 0.3, flow: 1.0, gloss: 0.92, shin: 70, sss: 0.75, glitter: 1 }
 };
 
 // 芯里拌的料：只有壳裂开、掉皮、揉开的地方才露出来（越捏越能发现里面藏着什么）
