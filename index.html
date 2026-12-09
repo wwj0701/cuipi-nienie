@@ -222,6 +222,7 @@ main{max-width:1080px;margin:0 auto;padding:0 20px 170px}
 .invite{display:flex;align-items:center;gap:12px;max-width:560px;margin:0 auto 26px;padding:12px 12px 12px 14px;border-radius:18px;background:var(--surface);box-shadow:0 0 0 1px rgba(0,0,0,.05)}
 .invite p{margin:0;flex:1;font-size:13px;color:var(--mute);line-height:1.45}
 .invite p b{display:block;color:var(--ink);font-size:15px;font-weight:600}
+.fan{margin-bottom:10px}
 .tg.mix{color:var(--mute);background:rgba(0,0,0,.045)}
 /* 捏捏等级 */
 .lvcard{display:flex;align-items:center;gap:14px;width:100%;max-width:560px;margin:0 auto 14px;padding:14px 14px 14px 16px;border-radius:18px;background:var(--surface);box-shadow:0 0 0 1px rgba(0,0,0,.05);text-align:left;color:var(--ink)}
@@ -326,6 +327,7 @@ main{max-width:1080px;margin:0 auto;padding:0 20px 170px}
   .hint{font-size:16px}
   .gest button{width:52px}
   .invite{margin-bottom:18px}
+  .fan{margin-bottom:10px}
   .card .lockline{font-size:11.5px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
@@ -500,6 +502,7 @@ main{max-width:1080px;margin:0 auto;padding:0 20px 170px}
 
   <div id="inbox" class="resume inbox" hidden role="status"><span class="ib-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5.5" width="18" height="13" rx="3"/><path d="M4.5 7.5l7.5 5.6 7.5-5.6"/></svg></span><p id="inboxText"></p><button id="inboxBtn" class="primary pink" type="button"></button></div>
   <div id="resume" class="resume" hidden><p id="resumeText"></p><button id="resumeBtn" class="primary" type="button">接着捏</button></div>
+  <div id="fanCard" class="invite fan" hidden role="status"><span class="ib-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8L3.5 9.7l5.9-.9z"/></svg></span><p><b>脆友福利</b>送你 <span id="fanAmt">1000</span> 捏币，没有任何条件，只能领一次</p><button id="fanBtn" class="primary pink" type="button">领取</button></div>
   <div class="invite"><span class="ib-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="11" width="15" height="9.5" rx="2"/><rect x="3" y="7.5" width="18" height="3.5" rx="1.5"/><path d="M12 7.5v13M12 7.5C9.5 2.5 4.5 4 7.5 7.5M12 7.5c2.5-5 7.5-3.5 4.5 0"/></svg></span><p id="inviteText"></p><button id="inviteBtn" class="primary" type="button">邀好友</button></div>
 
   <div class="seg-wrap">
@@ -564,6 +567,7 @@ main{max-width:1080px;margin:0 auto;padding:0 20px 170px}
   <div class="panel">
     <header class="ph"><h2 id="earnTitle">赚捏币</h2><span class="pill num"><i class="coin"></i><span id="earnCoins">0</span></span><button class="round x" type="button" data-close aria-label="关闭"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
     <label class="me"><span>我的昵称</span><input id="meName" maxlength="8" autocomplete="off" spellcheck="false"><small>好友收到链接会看到这个名字</small></label>
+    <section class="blk hot" id="fanBlk" hidden><h3>脆友福利<span class="tgc">只能领一次</span></h3><p>送你 <b><span id="fanAmt2">1000</span></b> 捏币，没有任何条件，不用分享也不用关注。</p><div class="btns"><button class="primary pink" id="fanBtn2" type="button">领取</button></div></section>
     <section class="blk"><h3>每日签到<span class="tgc">7 天一轮</span></h3><p id="signNote"></p><div class="btns"><button class="primary" id="signBtn" type="button">签到</button></div></section>
     <section class="blk hot">
       <h3>邀好友来捏<span class="tgc">两个人都有</span></h3>
