@@ -189,8 +189,10 @@ const BAGS = {
   gold:   { label: '金箔袋', icon: '✨', say: '哗啦哗啦像锡纸，闪金光', film: 0.07, hi: 0.66, crease: 0.55, holo: 1, gold: 1, lv: 6 }
 };
 
-const bodyCache = new Map();
-function bodyCanvas(def){ if (bodyCache.has(def.id)) return bodyCache.get(def.id);
+// 每款的“皮”是一张 1024×1024 的画布（4MB）。手机内存小：只留最近用到的几张，旧的清掉、用到再画。
+// 以前全留着，货架一打开 92 款全画一遍，加上显卡里的贴图快 1GB，手机浏览器撑不住就把页面杀掉重开（看着像闪退回首页）
+const bodyCache = new Map(), BODY_MAX = 6;
+function bodyCanvas(def){ if (bodyCache.has(def.id)){ const cv = bodyCache.get(def.id); bodyCache.delete(def.id); bodyCache.set(def.id, cv); return cv; }
   const cv = document.createElement('canvas'); cv.width = cv.height = TS; const c = cv.getContext('2d'), P = silhouette(def), tex = window.CP_TEX && window.CP_TEX[def.id];
   const sil = g => { g.beginPath(); P.forEach((p, i) => i ? g.lineTo(p[0] * PX, p[1] * PX) : g.moveTo(p[0] * PX, p[1] * PX)); g.closePath(); };
   c.translate(TS / 2, TS / 2);
@@ -198,7 +200,9 @@ function bodyCanvas(def){ if (bodyCache.has(def.id)) return bodyCache.get(def.id
   else if (CAN.clip){ sil(c); c.clip(); def.paint(c, PX, rng(hash(def.id))); handmade(cv, def); }
   else { def.paint(c, PX, rng(hash(def.id))); c.globalCompositeOperation = 'destination-in'; sil(c); c.fillStyle = '#000'; c.fill(); c.globalCompositeOperation = 'source-over'; handmade(cv, def); }
   if (def.hole){ const [hx, hy, hr] = def.hole; c.globalCompositeOperation = 'destination-out'; c.fillStyle = '#000'; c.beginPath(); c.arc(hx * PX, hy * PX, hr * PX, 0, TAU); c.fill(); c.globalCompositeOperation = 'source-over'; }
-  bodyCache.set(def.id, cv); return cv; }
+  bodyCache.set(def.id, cv);
+  while (bodyCache.size > BODY_MAX){ const k = bodyCache.keys().next().value, old = bodyCache.get(k); bodyCache.delete(k); old.width = old.height = 0; }   /* 宽高设成 0，手机上马上还内存 */
+  return cv; }
 
 function handmade(cv, def){ const S = TS, q = 4, sm = document.createElement('canvas'); sm.width = sm.height = S / q; const s = sm.getContext('2d'); s.imageSmoothingQuality = 'high'; s.drawImage(cv, 0, 0, S / q, S / q);
   const c = cv.getContext('2d'), r = rng(hash(def.id + 'hm')); c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-atop';
@@ -759,8 +763,11 @@ class GLView {
   tex(mip){ const gl = this.gl, t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); return t; }
-  body(def){ let t = this.texB.get(def.id); if (t) return t; const gl = this.gl; gl.activeTexture(gl.TEXTURE0); t = this.tex(true);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bodyCanvas(def)); gl.generateMipmap(gl.TEXTURE_2D); this.texB.set(def.id, t); return t; }
+  // 显卡里的皮也只留最近 3 张（一张带多级缩小图约 5.6MB）
+  body(def){ let t = this.texB.get(def.id); if (t){ this.texB.delete(def.id); this.texB.set(def.id, t); return t; } const gl = this.gl; gl.activeTexture(gl.TEXTURE0); t = this.tex(true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bodyCanvas(def)); gl.generateMipmap(gl.TEXTURE_2D); this.texB.set(def.id, t);
+    while (this.texB.size > 3){ const k = this.texB.keys().next().value; gl.deleteTexture(this.texB.get(k)); this.texB.delete(k); }
+    return t; }
   render(d, cx, cy, R, F, reuse){ if (!this.ok) return; if (reuse && this.rgD === d) return this.paint(d, R, F, true); const gl = this.gl, P = d.P, Z = d.Z, M = d.M, FZ = d.FZ, pos = this.pos, nr = this.nrm, ao = this.ao, op = this.op, fz = this.fz, zm = d.zmax, hs = 1.6;
     // 先把高度（面团 + 上面的馅）抹匀一点再算法线：软的东西不会有锋利的棱
     const hz = this.hz, hb = this.hs, hp = this.hp || (this.hp = new Float32Array(V)), ht = this.ht || (this.ht = new Float32Array(V));
@@ -830,7 +837,7 @@ class GLView {
 
 // 货架用的成品图：离屏渲染一次后缓存
 let thumbView = null; const thumbCache = new Map();
-function thumb(def){ if (thumbCache.has(def.id)) return thumbCache.get(def.id); const S = 480;
+function thumb(def){ if (thumbCache.has(def.id)) return thumbCache.get(def.id); const S = 400;   /* 货架卡片上最大也就画到 400 像素左右，92 张缓存一共约 60MB */
   if (!thumbView){ const c = document.createElement('canvas'); c.width = c.height = S; thumbView = new GLView(c, true); }
   const out = document.createElement('canvas'); out.width = out.height = S;
   if (thumbView.ok){ thumbView.w = thumbView.h = S; thumbView.render(new Dough(def, false), S / 2, S * 0.49, S * 0.35, []); out.getContext('2d').drawImage(thumbView.cv, 0, 0); }
