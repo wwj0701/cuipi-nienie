@@ -1555,6 +1555,55 @@ const ITEMS = [
     H.soft(c, -0.3 * R, -0.3 * R, 0.6 * R, '255,255,255', 0.5); H.pearl(c, 0, 0.62 * R, 0.13 * R, '255,250,246');
     H.eyes(c, R, -0.05, 0.28, 0.06); H.mouth(c, R, 0.08, 0.08); H.cheeks(c, R, 0.08, 0.46, '255,130,180', 0.5); } },
 
+// 邀好友解锁的“裂变款”（vir:1）：好友真的点开来捏才算数；也能用捏币直接买。签到第 7 天的礼物不送它们
+{ id:'rainbowcloud', name:'彩虹云朵糖', vir:1, mat:'cloud', wax:0.34, crack:0.9, pitch:3900, price:24, soft:5, crisp:3, tint:'#f5f1fb', dough:'250,246,255', core:'cloud', fill:{ kind:'marsh', amount:0.12 }, sheen:0.12, bump:0.3, lock:{ friends:2, coins:240, ads:2 },
+  desc:'隐藏款。一朵软绵绵的白云，肚子上挂着一道粉彩彩虹。壳薄得像棉花糖纸，一按就陷下去，再捏会涌出一大团拉丝的棉花糖。',
+  inside:(x, y) => ell(x, y, 0, 0.34, 0.98, 0.42) || circ(x, y, -0.55, 0.0, 0.38) || circ(x, y, -0.1, -0.3, 0.46) || circ(x, y, 0.36, -0.2, 0.4) || circ(x, y, 0.66, 0.1, 0.32),
+  paint(c, R, r){ H.base(c, R, ['#ffffff', '#f7f4fc', '#ddd6ee'], -0.3, -0.42, 1.5);
+    // 彩虹：六道粉彩弧，从云的左下弯到右下，边上软软的
+    const cols = ['255,140,164', '255,200,126', '255,242,148', '148,226,178', '146,198,255', '188,158,255'];
+    c.save(); c.lineCap = 'round'; cols.forEach((col, i) => { c.strokeStyle = `rgba(${col},.62)`; c.lineWidth = 0.09 * R; c.beginPath(); c.arc(0, 0.62 * R, (0.86 - i * 0.082) * R, Math.PI * 1.1, Math.PI * 1.9); c.stroke(); }); c.restore();
+    // 云的蓬松：一团团白雾，加一点细绒
+    H.mottle(c, R, r, 28, ['255,255,255'], 0.1, 0.26, 0.55, 0.9);
+    H.grain(c, R, r, 1500, ['#ffffff', '#efe9f8', '#e4def2'], 0.003, 0.009, 0.95, 0.3, 0.8);
+    H.soft(c, 0.42 * R, 0.5 * R, 0.6 * R, '150,138,190', 0.22); H.glint(c, R, -0.38, -0.4, 0.2, 0.1, -0.5, 0.75); } },
+
+{ id:'galaxymochi', name:'银河糯米糍', vir:1, glow:'150,130,255', mat:'mochi', wax:0.34, crack:0.85, pitch:3300, price:28, soft:5, crisp:3, tint:'#e6e3f7', dough:'238,234,255', core:'mochi', fill:{ kind:'twinkle' }, sheen:0.3, bump:0.14, lock:{ friends:5, coins:420, ads:3 },
+  desc:'隐藏款。深蓝紫色的糯米糍，像把一小片银河包了进去：表面撒着细碎的星光，一弯奶黄色的月亮挂在上头。关灯以后整颗泛着紫光，捏破涌出闪粉奶油。',
+  inside:(x, y) => ell(x, y, 0, 0.06, 0.96, 0.9),
+  paint(c, R, r){ H.base(c, R, ['#7b69de', '#46349a', '#20175a', '#120d3a'], -0.3, -0.38, 1.5);
+    // 星云：粉的、青的雾一团团漂在深色里
+    H.mottle(c, R, r, 20, ['255,120,196', '240,110,200'], 0.12, 0.3, 0.2, 0.85); H.mottle(c, R, r, 18, ['90,176,255', '120,200,255'], 0.1, 0.28, 0.18, 0.85);
+    H.mottle(c, R, r, 12, ['20,12,70'], 0.12, 0.3, 0.3, 0.9);
+    // 星星：大把细碎的白点，几颗特别亮
+    H.grain(c, R, r, 1300, ['#ffffff', '#d8d2ff', '#ffe9b8'], 0.0015, 0.005, 0.92, 0.3, 0.95);
+    for (let i = 0; i < 7; i++){ const a = r() * TAU, d = Math.sqrt(r()) * 0.78; H.sparkle(c, Math.cos(a) * d * R, (0.04 + Math.sin(a) * d * 0.9) * R, (0.04 + r() * 0.04) * R, 0.95); }
+    // 一弯月亮：奶黄色，边上一圈淡影
+    c.save(); c.translate(-0.3 * R, -0.34 * R); c.rotate(-0.5); c.fillStyle = 'rgba(20,10,70,.4)'; c.beginPath(); c.arc(0.012 * R, 0.016 * R, 0.19 * R, 0, TAU); c.fill();
+    c.beginPath(); c.arc(0, 0, 0.18 * R, 0, TAU); c.clip(); c.beginPath(); c.rect(-R, -R, 2 * R, 2 * R); c.arc(0.09 * R, -0.04 * R, 0.16 * R, 0, TAU); c.clip('evenodd');
+    const mg = c.createLinearGradient(-0.2 * R, -0.2 * R, 0.2 * R, 0.2 * R); mg.addColorStop(0, '#fffbe0'); mg.addColorStop(1, '#f0dc98'); c.fillStyle = mg; c.fillRect(-0.3 * R, -0.3 * R, 0.6 * R, 0.6 * R); c.restore();
+    H.glint(c, R, -0.42, -0.5, 0.22, 0.1, -0.5, 0.5); } },
+
+{ id:'koi', name:'好运锦鲤糕', vir:1, mat:'frost', wax:0.6, crack:0.8, pitch:3500, price:30, soft:5, crisp:4, tint:'#fdf0e4', dough:'255,244,226', core:'mochi', fill:{ kind:'custard', amount:0.16 }, sheen:0.55, bump:0.3, lock:{ friends:8, coins:560, ads:4 },
+  desc:'隐藏款。一条从上往下看的红白锦鲤，身子微微弯着，鳞片一片叠一片，尾巴像一把展开的小扇子。壳亮亮的脆，捏开涌出金黄的流沙奶黄——据说捏过的人运气会变好。',
+  inside:(x, y) => { const xb = x - 0.16 * Math.sin((y + 0.1) * 2.6);
+    return ell(xb, y, 0, -0.08, 0.36, 0.6) || circ(xb, y, 0, -0.56, 0.3) || ell(xb, y, -0.17, 0.82, 0.2, 0.3) || ell(xb, y, 0.17, 0.82, 0.2, 0.3) || ell(xb, y, 0, 0.62, 0.14, 0.26)
+      || ell(xb, y, -0.5, -0.3, 0.22, 0.09) || ell(xb, y, 0.5, -0.3, 0.22, 0.09) || ell(xb, y, -0.44, 0.22, 0.18, 0.08) || ell(xb, y, 0.44, 0.22, 0.18, 0.08); },
+  paint(c, R, r){ const bx = y => 0.16 * Math.sin((y + 0.1) * 2.6);
+    H.base(c, R, ['#fffaf2', '#fbefe0', '#e8d4bc'], -0.3, -0.4, 1.6);
+    // 红斑：头顶一块、背上一大块、尾根一块，边上软软的
+    const patch = (y, rx, ry, a) => { const x = bx(y); H.soft(c, x * R, y * R, Math.max(rx, ry) * 1.15 * R, '235,70,34', 0.22 * a); H.el(c, R, x, y, rx, ry, `rgba(232,64,28,${0.9 * a})`, (r() - 0.5) * 0.5); H.el(c, R, x + 0.03, y - 0.03, rx * 0.7, ry * 0.7, `rgba(250,110,52,${0.5 * a})`, 0); };
+    patch(-0.58, 0.2, 0.15, 1); patch(-0.12, 0.3, 0.26, 1); patch(0.2, 0.2, 0.14, 0.9); patch(0.66, 0.13, 0.18, 0.85);
+    // 几点黑斑
+    for (const [y, dx] of [[-0.3, 0.1], [0.0, -0.12], [0.34, 0.06]]) H.el(c, R, bx(y) + dx, y, 0.05 + r() * 0.03, 0.035, 'rgba(36,20,20,.85)', r() * 3);
+    // 鳞片：一片叠一片的小弧线
+    c.lineWidth = 0.008 * R; for (let row = 0; row < 14; row++) for (let k = -5; k <= 5; k++){ const y = -0.5 + row * 0.085, x = bx(y) + k * 0.085 + (row % 2) * 0.042; if (Math.abs(k * 0.085) > 0.36) continue;
+      c.strokeStyle = 'rgba(120,60,30,.22)'; c.beginPath(); c.arc(x * R, y * R, 0.045 * R, 0.2, Math.PI - 0.2); c.stroke(); c.strokeStyle = 'rgba(255,255,255,.4)'; c.beginPath(); c.arc(x * R, (y - 0.006) * R, 0.045 * R, 0.25, Math.PI - 0.25); c.stroke(); }
+    // 尾巴、鱼鳍：半透明的橙白渐变，一道道细纹
+    c.strokeStyle = 'rgba(232,110,70,.35)'; c.lineWidth = 0.007 * R; for (let k = -4; k <= 4; k++){ c.beginPath(); c.moveTo(bx(0.62) * R, 0.62 * R); c.lineTo((bx(1.05) + k * 0.05) * R, 1.08 * R); c.stroke(); }
+    H.grain(c, R, r, 700, ['#ffe9a0', '#fff6d6'], 0.002, 0.005, 0.7, 0.2, 0.6);
+    H.glint(c, R, -0.12, -0.4, 0.2, 0.08, -0.7, 0.8); H.soft(c, 0.3 * R, 0.5 * R, 0.5 * R, '120,50,20', 0.18); } },
+
 ];
 
 // ---- 水果串：一串里每一颗都是单独的小球，各自攒劲、各自爆浆（引擎里 def.lobes）----
@@ -1630,6 +1679,136 @@ for (const d of ITEMS){ const p = d.paint; d.paint = (c, R, r) => { H.noFace = t
 const ALIAS = { cat:'croissant', frog:'candyapple', duck:'saltegg', puppy:'lizi', penguin:'friedegg', carrot:'tanghulu', matcha:'mooncake', bear:'yolkpastry', bunny:'brulee', elephant:'ice',
   dream:'geode', sheep:'mud', girl:'chocobar', snowman:'butter', unicorn:'lavarock', star:'takoyaki', fishball:'takoyaki',
   toast:'cheese', cupcake:'strawberry', cake:'strawberry', ornament:'persimmon', lava:'chocobar', chocoball:'chocobar', icepop:'kiwi', bobacup:'brownmilk', galaxy:'catpaw', snow:'snowball', taro:'ube' };
+
+// ==BB-BEGIN==
+// ---- 盲盒限定隐藏款（bb:1）：只有开盲盒才会开到，买不到、解锁不了。每一款都照真东西画，一眼就想捏爆 ----
+ITEMS.push(
+// 红宝石石榴：一刀切开的半个石榴，一粒粒红宝石一样的石榴籽挤得满满的，每粒都亮晶晶透着光
+{ id:'garnet', name:'红宝石爆汁石榴', cat:'fruit', bb:1, vir:1, lock:{ bb:1 }, mat:'slime', wax:0.5, crack:1.15, core:'water', glassy:1, sheen:0.7, bump:0.05, pitch:4400, price:36, soft:5, crisp:3,
+  tint:'#fde3e6', dough:'240,70,92', fill:{ kind:'ruby', amount:0.16 }, mix:[{ kind:'aril' }],
+  desc:'盲盒限定隐藏款。一刀切开的红宝石石榴：一粒粒石榴籽像红宝石一样挤得满满当当，亮晶晶透着光。一按，石榴籽“啵啵”裂开，再捏，滚烫鲜红的石榴汁“滋”地喷出来，还有几粒籽被挤出来滚到桌上。',
+  inside:(x, y) => circ(x, y, 0, 0.03, 0.9),
+  paint(c, R, r){ const TWO = TAU;
+    H.base(c, R, ['#e24c5a', '#a8202e', '#5a0a16'], -0.2, -0.3, 1.5); c.save(); c.translate(0, 0.03 * R);
+    // 果皮：红里透粉，起一层细细的麻点
+    H.grain(c, R, r, 900, ['#fff0d6', '#7a1420', '#f4907e', '#c43a46'], 0.002, 0.006, 0.9, 0.1, 0.4);
+    // 白瓤：贴着果皮的薄薄一圈米黄色，边不太齐
+    const ring = (q, k) => { c.beginPath(); for (let i = 0; i <= 120; i++){ const a = i / 120 * TWO, rr = (q + 0.01 * Math.sin(a * 9 + k) + 0.006 * Math.sin(a * 17 + k * 2)) * R; i ? c.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : c.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); } c.closePath(); };
+    ring(0.9, 1); c.fillStyle = '#c4505a'; c.fill(); ring(0.884, 2); c.fillStyle = '#f2d8bc'; c.fill();
+    // 里面的底色：深酒红（籽和籽的缝里是暗的）
+    ring(0.872, 3); { const g = c.createRadialGradient(-0.2 * R, -0.25 * R, 0, 0, 0, 0.85 * R); g.addColorStop(0, '#e03450'); g.addColorStop(1, '#a01430'); c.fillStyle = g; c.fill(); }
+    // 一格一格：隔膜把石榴分成宽窄不一的几个房间
+    const n = 7, cut = []; let acc = 0; for (let i = 0; i < n; i++){ cut.push(acc); acc += 0.8 + r() * 0.45; } for (let i = 0; i < n; i++) cut[i] = 0.35 + cut[i] / acc * TWO;
+    c.lineCap = 'round'; c.strokeStyle = '#f6e2c6'; c.lineWidth = 0.014 * R;
+    for (const a of cut){ c.beginPath(); c.moveTo(Math.cos(a) * 0.1 * R, Math.sin(a) * 0.1 * R); let px = 0, py = 0; for (let k = 1; k <= 8; k++){ const d = 0.1 + k / 8 * 0.77, w = 0.008 * Math.sin(k * 1.9 + a * 5), tt = 0.87 * Math.sin(1.05 * d / 0.87) / Math.sin(1.05); px = Math.cos(a + w) * tt * R; py = Math.sin(a + w) * tt * R; c.lineTo(px, py); } c.stroke(); }
+    // 籽：每个房间里一粒粒挤着，先画靠上的、再画靠下的（下面的盖在上面）
+    const seeds = [];
+    for (let i = 0; i < n; i++){ const a0 = cut[i], a1 = i < n - 1 ? cut[i + 1] : cut[0] + TWO, mine = [];
+      for (let t = 0; t < 4200; t++){ const q = 0.064 + 0.022 * r(), lo = 0.16, hi = 0.87 - q * 0.9, rad = Math.sqrt(lo * lo + r() * (hi * hi - lo * lo)), ang = a0 + (a1 - a0) * r();
+        if (rad * Math.abs(Math.sin(Math.min(ang - a0, a1 - ang))) < q * 0.9 && Math.min(ang - a0, a1 - ang) < 1.2) continue;
+        const x = Math.cos(ang) * rad, y = Math.sin(ang) * rad; if (mine.some(m => Math.hypot(m[0] - x, m[1] - y) < (m[2] + q) * 0.82)) continue; mine.push([x, y, q, r() * TWO]); }
+      seeds.push(...mine); }
+    seeds.sort((u, v) => u[1] - v[1]);
+    // 圆顶的侧面很陡，贴图会被拉长：先在平面上摆好，再按“球面上一样大”往外压一压——越靠边，籽在径向上画得越窄
+    const WA = 1.05, WT = rho => 0.87 * Math.sin(WA * rho / 0.87) / Math.sin(WA), WD = rho => WA * Math.cos(WA * rho / 0.87) / Math.sin(WA);
+    for (const [x0, y0, q, rot0] of seeds){ const rho = Math.hypot(x0, y0), ang = Math.atan2(y0, x0), tt = WT(rho), kr = WD(rho), kt = rho > 0.01 ? tt / rho : kr; const X = Math.cos(ang) * tt * R, Y = Math.sin(ang) * tt * R; let Q = q * R; const tone = r();
+      c.save(); c.translate(X, Y); c.rotate(ang); c.scale(kr, kt); c.rotate(rot0 - ang);
+      c.fillStyle = 'rgba(90,0,24,.5)'; c.beginPath(); c.arc(Q * 0.05, Q * 0.1, Q * 1.1, 0, TWO); c.fill(); Q = Q * 1.06;
+      const g = c.createRadialGradient(-Q * 0.3, -Q * 0.34, Q * 0.04, 0, 0, Q); g.addColorStop(0, '#ffd2d6'); g.addColorStop(0.22, '#ff5a72'); g.addColorStop(0.6, '#f0264a'); g.addColorStop(1, '#a80f2c');
+      c.fillStyle = g; c.beginPath(); c.arc(0, 0, Q, 0, TWO); c.fill();
+      if (tone < 0.3){ c.fillStyle = `rgba(90,0,20,${0.08 + tone * 0.2})`; c.beginPath(); c.arc(0, 0, Q, 0, TWO); c.fill(); }
+      // 透过红色能隐约看到里面一粒浅色的小籽
+      c.fillStyle = 'rgba(255,196,170,.26)'; c.beginPath(); c.ellipse(Q * 0.1, Q * 0.08, Q * 0.3, Q * 0.5, 0.5, 0, TWO); c.fill();
+      // 光穿过去，在背光那边亮起一弯
+      c.strokeStyle = 'rgba(255,140,150,.6)'; c.lineWidth = Q * 0.12; c.beginPath(); c.arc(0, 0, Q * 0.8, 0.2, 1.2); c.stroke();
+      c.restore();
+      c.save(); c.translate(X, Y); c.rotate(ang); c.scale(kr, kt); c.rotate(-ang); c.translate(-Q * 0.36, -Q * 0.4); c.rotate(-0.6); c.fillStyle = 'rgba(255,255,255,.95)'; c.beginPath(); c.ellipse(0, 0, Q * 0.34, Q * 0.17, 0, 0, TWO); c.fill(); c.restore();
+      c.save(); c.translate(X, Y); c.rotate(ang); c.scale(kr, kt); c.rotate(-ang); H.dot(c, Q * 0.38, Q * 0.3, Q * 0.07, 'rgba(255,255,255,.5)'); c.restore(); }
+    // 正中间：一小团白色的瓤
+    { const g = c.createRadialGradient(-0.02 * R, -0.02 * R, 0, 0, 0, 0.14 * R); g.addColorStop(0, '#fff3e0'); g.addColorStop(0.7, '#f0d4b0'); g.addColorStop(1, 'rgba(214,160,120,0)'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, 0.14 * R, 0, TWO); c.fill(); }
+    // 果皮边上的暗角
+    { const g = c.createRadialGradient(0, 0, 0.78 * R, 0, 0, 0.9 * R); g.addColorStop(0, 'rgba(40,0,10,0)'); g.addColorStop(1, 'rgba(60,0,14,.22)'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, 0.9 * R, 0, TWO); c.fill(); }
+    c.restore(); } },
+
+// 银河夜光星云冻：深蓝紫的透明果冻里，一团团紫、粉、青的星云慢慢晕开，撒满细碎的银色闪粉；关灯会整颗发光
+{ id:'nebula', name:'银河夜光星云冻', cat:'idea', bb:1, vir:1, lock:{ bb:1 }, glow:'128,112,255', mat:'slime', wax:0.5, crack:0.9, core:'water', glassy:1, sheen:0.8, bump:0.05, pitch:4600, price:38, soft:5, crisp:3,
+  tint:'#e4e0fa', dough:'112,92,226', fill:{ kind:'nebula', amount:0.16 }, mix:[{ kind:'glitter', cols:['255,255,255', '210,226,255', '255,224,170', '180,150,255'], n:2600 }],
+  desc:'盲盒限定隐藏款。深蓝紫色的透明果冻里，一团团紫、粉、青的星云晕开，撒满细碎的银色闪粉，一晃就闪。关灯之后整颗都亮起幽幽的蓝紫色光。一按壳碎成冰碴，再捏，亮晶晶的夜光浆连着闪粉一起“滋”地涌出来。',
+  inside:(x, y) => circ(x, y, 0, 0.03, 0.9),
+  paint(c, R, r){ const TWO = TAU; c.save(); c.translate(0, 0.03 * R);
+    { const g = c.createRadialGradient(0.1 * R, 0.14 * R, 0, 0, 0, 0.95 * R); g.addColorStop(0, '#4a32c8'); g.addColorStop(0.55, '#262094'); g.addColorStop(1, '#100f52'); c.fillStyle = g; c.fillRect(-R, -R, 2 * R, 2 * R); }
+    // 星云：沿着一条弯弯的带子，一团团软软的色块叠起来（紫 → 粉 → 青 → 蓝）
+    const cols = ['120,64,255', '232,70,208', '46,206,255', '70,120,255', '170,90,255'];
+    for (let i = 0; i < 26; i++){ const t = i / 25, a = -2.5 + t * 3.8, rr = 0.5 * (1 - 0.35 * Math.sin(t * Math.PI)), x = Math.cos(a) * rr * 0.9 + (r() - 0.5) * 0.28, y = Math.sin(a) * rr * 0.7 + (r() - 0.5) * 0.28;
+      H.soft(c, x * R, y * R, (0.24 + r() * 0.3) * R, cols[(i * 2 + (r() * 2 | 0)) % cols.length], 0.45 + r() * 0.35); }
+    for (let i = 0; i < 12; i++){ const t = r(), a = -2.5 + t * 3.8, rr = 0.5 * (1 - 0.35 * Math.sin(t * Math.PI)); H.soft(c, (Math.cos(a) * rr * 0.9 + (r() - 0.5) * 0.18) * R, (Math.sin(a) * rr * 0.7 + (r() - 0.5) * 0.18) * R, (0.07 + r() * 0.12) * R, '230,226,255', 0.32); }
+    // 暗尘带：把星云切出层次
+    for (let i = 0; i < 7; i++){ const a = r() * TWO, d = r() * 0.55; H.soft(c, Math.cos(a) * d * R, Math.sin(a) * d * R, (0.1 + r() * 0.14) * R, '4,4,40', 0.28); }
+    // 远处的小亮点（不是画出来的星星，是星云里的光点）
+    for (let i = 0; i < 90; i++){ const x = (r() * 2 - 1) * 0.86, y = (r() * 2 - 1) * 0.86; if (x * x + y * y > 0.74) continue; H.soft(c, x * R, y * R, (0.008 + r() * 0.018) * R, '255,255,255', 0.35 + r() * 0.5); }
+    // 闪粉：一片片细小的碎片，朝向各异，有的亮有的暗
+    const fl = (x, y, s, rot, col, a) => { c.save(); c.translate(x, y); c.rotate(rot); c.fillStyle = `rgba(${col},${a})`; c.beginPath(); const n = 4 + (r() * 3 | 0); for (let k = 0; k < n; k++){ const aa = k / n * TWO, q = s * (0.55 + r() * 0.6); k ? c.lineTo(Math.cos(aa) * q, Math.sin(aa) * q) : c.moveTo(Math.cos(aa) * q, Math.sin(aa) * q); } c.closePath(); c.fill(); c.restore(); };
+    const fc = ['255,255,255', '214,228,255', '255,226,176', '190,160,255', '150,226,255'];
+    for (let i = 0; i < 1700; i++){ const x = (r() * 2 - 1) * 0.88, y = (r() * 2 - 1) * 0.88; if (x * x + y * y > 0.78) continue; fl(x * R, y * R, (0.004 + r() * r() * 0.012) * R, r() * TWO, fc[(r() * fc.length) | 0], 0.25 + r() * 0.7); }
+    for (let i = 0; i < 26; i++){ const x = (r() * 2 - 1) * 0.8, y = (r() * 2 - 1) * 0.8; if (x * x + y * y > 0.66) continue; fl(x * R, y * R, (0.014 + r() * 0.01) * R, r() * TWO, '255,255,255', 0.95); H.soft(c, x * R, y * R, 0.035 * R, '255,255,255', 0.4); }
+    // 果冻的边：靠边一圈颜色深一点、再亮起一圈蓝光
+    { const g = c.createRadialGradient(0, 0, 0.62 * R, 0, 0, 0.9 * R); g.addColorStop(0, 'rgba(4,4,46,0)'); g.addColorStop(0.7, 'rgba(4,4,46,.35)'); g.addColorStop(1, 'rgba(90,130,255,.3)'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, 0.9 * R, 0, TWO); c.fill(); }
+    // 玻璃面上的反光
+    H.glint(c, R, -0.34, -0.46, 0.34, 0.1, -0.7, 0.8); H.glint(c, R, 0.5, 0.36, 0.16, 0.04, -0.7, 0.45); H.sparkle(c, -0.18 * R, -0.58 * R, 0.05 * R, 0.8);
+    c.restore(); } },
+
+// 樱花水信玄饼：透明得像一滴水的果冻里，封着一整朵盐渍樱花，淋一勺黑蜜
+{ id:'sakura', name:'樱花水信玄饼', cat:'idea', bb:1, vir:1, lock:{ bb:1 }, mat:'slime', wax:0.4, crack:0.9, core:'water', glassy:1, sheen:0.9, bump:0.04, pitch:4200, price:36, soft:5, crisp:2,
+  tint:'#fdeef3', dough:'255,226,236', fill:{ kind:'heitang', amount:0.16 },
+  desc:'盲盒限定隐藏款。透明得像一滴水的信玄饼，里面封着一整朵盐渍樱花，花瓣一片片舒展开，边上还飘着几片。一按，水润的外皮微微陷下去，再捏，黑糖蜜“滋”地涌出来。',
+  inside:(x, y) => circ(x, y, 0, 0.03, 0.9),
+  paint(c, R, r){ const TWO = TAU; c.save(); c.translate(0, 0.03 * R);
+    { const g = c.createRadialGradient(0.06 * R, 0.1 * R, 0, 0, 0, 0.95 * R); g.addColorStop(0, '#ffffff'); g.addColorStop(0.5, '#fff1f6'); g.addColorStop(0.85, '#fbd9e6'); g.addColorStop(1, '#eeb4c9'); c.fillStyle = g; c.fillRect(-R, -R, 2 * R, 2 * R); }
+    // 水滴的折射：下面透进来一块亮的、粉粉的光斑
+    H.soft(c, 0.22 * R, 0.4 * R, 0.5 * R, '255,200,222', 0.55); H.soft(c, -0.3 * R, -0.3 * R, 0.4 * R, '255,255,255', 0.6);
+    // 一瓣樱花：五个小心形，尖上缺一个口，根部深粉、边上渐渐变白，细细的脉络
+    const petal = (len, wd) => { const l = len, w = wd; c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(-0.62 * w, -0.2 * l, -0.78 * w, -0.78 * l, -0.2 * w, -0.97 * l); c.quadraticCurveTo(0, -0.84 * l, 0.2 * w, -0.97 * l); c.bezierCurveTo(0.78 * w, -0.78 * l, 0.62 * w, -0.2 * l, 0, 0); c.closePath(); };
+    const bloom = (X, Y, S, rot, open = 1, a = 1) => { c.save(); c.translate(X, Y); c.rotate(rot); c.globalAlpha = a;
+      for (let k = 0; k < 5; k++){ c.save(); c.rotate(k * TWO / 5 + (r() - 0.5) * 0.1); const L = S * (0.92 + r() * 0.12) * open, Wd = S * 0.6;
+        c.fillStyle = 'rgba(176,70,110,.2)'; c.save(); c.translate(S * 0.03, S * 0.05); petal(L, Wd); c.fill(); c.restore();
+        const g = c.createLinearGradient(0, 0, 0, -L); g.addColorStop(0, '#f0608f'); g.addColorStop(0.38, '#ff9ebb'); g.addColorStop(0.8, '#ffd3e0'); g.addColorStop(1, '#fff0f5'); c.fillStyle = g; petal(L, Wd); c.fill();
+        c.strokeStyle = 'rgba(214,70,110,.5)'; c.lineWidth = Math.max(0.6, S * 0.012); for (let v = -1; v <= 1; v++){ c.beginPath(); c.moveTo(0, -L * 0.06); c.quadraticCurveTo(v * Wd * 0.14, -L * 0.45, v * Wd * 0.3, -L * 0.8); c.stroke(); }
+        c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = Math.max(0.6, S * 0.018); petal(L, Wd); c.stroke(); c.restore(); }
+      H.soft(c, 0, 0, S * 0.2, '214,60,104', 0.75);
+      for (let k = 0; k < 16; k++){ const a = r() * TWO, d = S * (0.22 + r() * 0.2); c.strokeStyle = 'rgba(232,96,138,.8)'; c.lineWidth = Math.max(0.5, S * 0.01); c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(a) * d, Math.sin(a) * d); c.stroke(); H.dot(c, Math.cos(a) * d, Math.sin(a) * d, S * 0.014, k % 3 ? '#e8b04a' : '#d4467a'); }
+      c.restore(); };
+    bloom(-0.4 * R, -0.28 * R, 0.19 * R, 0.5, 0.95, 0.92); bloom(0.42 * R, 0.28 * R, 0.18 * R, -0.4, 0.95, 0.92); bloom(0.38 * R, -0.34 * R, 0.13 * R, 1.2, 0.95, 0.9); bloom(-0.3 * R, 0.4 * R, 0.12 * R, 2.2, 0.95, 0.9); bloom(0.0 * R, 0.04 * R, 0.4 * R, 0.2);
+    for (const [x, y, s, a] of [[0.46, -0.3, 0.09, 1.1], [-0.42, 0.34, 0.08, 4], [0.14, -0.5, 0.07, 2.4]]){ c.save(); c.translate(x * R, y * R); c.rotate(a); const L = s * R * 2; const g = c.createLinearGradient(0, 0, 0, -L); g.addColorStop(0, '#ff8ab0'); g.addColorStop(1, '#fff0f5'); c.fillStyle = g; petal(L, L * 0.62); c.fill(); c.restore(); }
+    // 冻在里面的小气泡
+    for (let i = 0; i < 24; i++){ const a = r() * TWO, d = 0.3 + r() * 0.52, x = Math.cos(a) * d * R, y = Math.sin(a) * d * R, b = (0.006 + r() * 0.016) * R; c.strokeStyle = 'rgba(150,180,200,.55)'; c.lineWidth = Math.max(0.6, b * 0.25); c.beginPath(); c.arc(x, y, b, 0, TWO); c.stroke(); H.dot(c, x - b * 0.35, y - b * 0.35, b * 0.3, 'rgba(255,255,255,.95)'); }
+    // 水滴的边：一圈暗的折射、一圈亮的边
+    { const g = c.createRadialGradient(0, 0, 0.68 * R, 0, 0, 0.9 * R); g.addColorStop(0, 'rgba(214,120,160,0)'); g.addColorStop(0.7, 'rgba(214,120,160,.2)'); g.addColorStop(1, 'rgba(255,255,255,.5)'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, 0.9 * R, 0, TWO); c.fill(); }
+    H.glint(c, R, -0.34, -0.5, 0.36, 0.11, -0.7, 0.95); H.glint(c, R, 0.48, 0.42, 0.16, 0.045, -0.7, 0.55); H.sparkle(c, -0.22 * R, -0.62 * R, 0.05 * R, 0.9);
+    c.restore(); } },
+
+// 帝王绿翡翠：玻璃种的翡翠一样，通透、绿得发亮，里面飘着丝丝缕缕的白棉，一点点金花；里面是桂花金蜜
+{ id:'jade', name:'帝王绿翡翠流心', cat:'idea', bb:1, vir:1, lock:{ bb:1 }, mat:'slime', wax:0.55, crack:0.9, core:'water', glassy:1, sheen:0.9, bump:0.04, pitch:4000, price:40, soft:5, crisp:3,
+  tint:'#e0f5e9', dough:'70,196,138', fill:{ kind:'jademel', amount:0.16 },
+  desc:'盲盒限定隐藏款。玻璃种的帝王绿翡翠：通透得像一汪水，绿得发亮，里面飘着丝丝缕缕的白棉和一点点金花。一按“咔”地裂开，再捏，金灿灿的桂花蜜从翡翠里涌出来，绿配金，特别好看。',
+  inside:(x, y) => circ(x, y, 0, 0.03, 0.9),
+  paint(c, R, r){ const TWO = TAU; c.save(); c.translate(0, 0.03 * R);
+    { const g = c.createRadialGradient(0.1 * R, 0.14 * R, 0, 0, 0, 0.95 * R); g.addColorStop(0, '#c2ffe2'); g.addColorStop(0.3, '#46e8a2'); g.addColorStop(0.65, '#16b874'); g.addColorStop(1, '#067a4c'); c.fillStyle = g; c.fillRect(-R, -R, 2 * R, 2 * R); }
+    // 白棉：几团圆圆软软的絮，不是一道道的丝
+    for (let i = 0; i < 16; i++){ const a = r() * TWO, d = r() * 0.6; H.soft(c, Math.cos(a) * d * R, Math.sin(a) * d * R, (0.07 + r() * 0.13) * R, '226,255,240', 0.16 + r() * 0.22); }
+    for (let i = 0; i < 6; i++){ const x = (r() * 2 - 1) * 0.55, y = (r() * 2 - 1) * 0.55, l = (0.16 + r() * 0.2) * R; c.save(); c.translate(x * R, y * R); c.rotate(r() * TWO); c.scale(1, 0.22); const g = c.createRadialGradient(0, 0, 0, 0, 0, l); g.addColorStop(0, 'rgba(236,255,246,.3)'); g.addColorStop(1, 'rgba(236,255,246,0)'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, l, 0, TWO); c.fill(); c.restore(); }
+    // 深绿的云团：让颜色有浓有淡
+    for (let i = 0; i < 14; i++){ const a = r() * TWO, d = 0.2 + r() * 0.55; H.soft(c, Math.cos(a) * d * R, Math.sin(a) * d * R, (0.1 + r() * 0.18) * R, '1,60,38', 0.3); }
+    // 金花：几点细碎的金色
+    for (let i = 0; i < 46; i++){ const x = (r() * 2 - 1) * 0.74, y = (r() * 2 - 1) * 0.74; if (x * x + y * y > 0.5) continue; c.save(); c.translate(x * R, y * R); c.rotate(r() * TWO); c.fillStyle = `rgba(255,${200 + (r() * 40 | 0)},${90 + (r() * 60 | 0)},${0.55 + r() * 0.4})`; c.beginPath(); c.ellipse(0, 0, (0.004 + r() * 0.008) * R, (0.002 + r() * 0.003) * R, 0, 0, TWO); c.fill(); c.restore(); }
+    // 一道细细的冰裂纹（玻璃种常见）
+    c.strokeStyle = 'rgba(220,255,236,.28)'; c.lineWidth = 0.004 * R; c.beginPath(); c.moveTo(-0.5 * R, 0.3 * R); c.quadraticCurveTo(-0.1 * R, 0.1 * R, 0.3 * R, 0.34 * R); c.stroke();
+    // 边上：一圈深色的折射、再亮起一圈边
+    { const g = c.createRadialGradient(0, 0, 0.6 * R, 0, 0, 0.9 * R); g.addColorStop(0, 'rgba(2,50,34,0)'); g.addColorStop(0.75, 'rgba(2,50,34,.34)'); g.addColorStop(1, 'rgba(160,255,208,.3)'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, 0.9 * R, 0, TWO); c.fill(); }
+    H.glint(c, R, -0.34, -0.48, 0.36, 0.11, -0.7, 0.9); H.glint(c, R, 0.5, 0.4, 0.17, 0.045, -0.7, 0.5); H.sparkle(c, -0.2 * R, -0.6 * R, 0.05 * R, 0.85);
+    c.restore(); } },
+);
+// ==BB-END==
+
 // 货架顺序：新品（按解锁等级）→ 红薯 → 吃的 → 创意款 → 隐藏款
 const rank = d => d.nu ? 0 : d.yam ? 1 : d.lock ? 4 : d.idea ? 3 : 2; ITEMS.sort((a, b) => rank(a) - rank(b) || (a.nu && b.nu ? (a.lv || 1) - (b.lv || 1) : 0));
 
