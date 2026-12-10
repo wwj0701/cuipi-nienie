@@ -224,6 +224,13 @@ function handmade(cv, def){ const S = TS, q = 4, sm = document.createElement('ca
   for (let i = 0; i < 3200; i++){ const a = (0.025 + r() * 0.05) * mot; c.fillStyle = r() < 0.5 ? `rgba(255,255,255,${a})` : `rgba(50,26,16,${a})`; c.fillRect(r() * S, r() * S, 1 + r() * 1.6, 1 + r() * 1.6); }
   c.restore(); }
 
+// ---------- 白蜡壳：捏开才知道里面是谁（gold = 里面是稀有款，缝里冒金光）----------
+// veilDef(原款)：形状、手感、馅都和原款一样，只是外面一层纯白蜡壳；壳裂到哪，哪儿透出原款的颜色（US 大小的一张“透出层”）。裂够了整层壳掉光，变回原款
+const US = 512;
+function paintVeil(c, R){ const g = c.createRadialGradient(-0.3 * R, -0.42 * R, 0.05 * R, 0, 0, 1.45 * R); g.addColorStop(0, '#fffefb'); g.addColorStop(0.5, '#f7f2ec'); g.addColorStop(1, '#dcd3c9'); c.fillStyle = g; c.fillRect(-1.35 * R, -1.35 * R, 2.7 * R, 2.7 * R);
+  const r = rng(77); for (let i = 0; i < 240; i++){ c.fillStyle = r() < 0.55 ? 'rgba(255,255,255,0.75)' : 'rgba(255,200,212,0.4)'; c.beginPath(); c.arc((r() * 2 - 1) * R, (r() * 2 - 1) * R, (0.004 + r() * 0.007) * R, 0, TAU); c.fill(); } }
+function veilDef(def, gold){ return Object.assign({}, def, { id: 'veil~' + def.id, under: def, veilGold: !!gold, name: '神秘捏捏', paint: paintVeil, glow: null, bag: null, soften: 0, mottle: 0.4, tint: '#f1eef1' }); }
+
 // 壳的龟裂网（材质坐标）：大裂 → 中裂 → 细碎
 function inPoly(x, y, P){ let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++){ const a = P[i], b = P[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; }
 function edgeDist(x, y, P){ let m = 9; for (let i = 0, j = P.length - 1; i < P.length; j = i++){ const a = P[j], b = P[i], dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy || 1e-9, t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / l2));
@@ -343,7 +350,8 @@ class Dough {
       this.mcv = document.createElement('canvas'); this.mcv.width = this.mcv.height = DS; const X = this.mctx = this.mcv.getContext('2d'); X.fillStyle = '#000'; X.fillRect(0, 0, DS, DS);
       X.globalCompositeOperation = 'lighter'; const gt = grainTex(), gs = 512; for (let y = 0; y < DS; y += gs) for (let x = 0; x < DS; x += gs) X.drawImage(gt, x, y, gs, gs); X.globalCompositeOperation = 'source-over';
       this.ccv = document.createElement('canvas'); this.ccv.width = this.ccv.height = CS; this.cctx = this.ccv.getContext('2d'); this.dirtyD = this.dirtyC = true;
-      this.dcol = def.dough || '252,249,242'; this.kneaded = 0; this.buildMix(); }
+      this.dcol = def.dough || '252,249,242'; this.kneaded = 0; this.buildMix();
+      if (def.under){ this.ucv = document.createElement('canvas'); this.ucv.width = this.ucv.height = US; this.uctx = this.ucv.getContext('2d'); this.dirtyU = true; bodyCanvas(def.under); } }
     if (this.fill){ this.fillLeft = this.vol0 * (this.fill.amount || 0.11) * BURSTX; this.need = this.fill.need || 1;
       // 一串（葡萄、蓝莓、豌豆荚…）：每一颗自己攒劲、自己爆、自己有一份馅，互不相干。lobes = [[x, y, 半径], …]
       if (def.lobes){ const rs = def.lobes.reduce((a, l) => a + l[2] * l[2], 0); this.need0 = this.need; this.lobes = def.lobes.map(([x, y, r], i) => ({ i, x, y, r, k: Math.max(0.35, Math.min(1, r / 0.55)) /* 小的一颗，攒的劲也少一点就够 */, pres: 0, popped: 0, emit: null, fillLeft: this.fillLeft * r * r / rs })); } } }
@@ -629,6 +637,13 @@ class Dough {
     this.crumbs(ux, uy, rr * 1.6, 6 + ((Math.random() * 8) | 0), s.mx, s.my, s.r * 2, Math.random() * TAU, 1.3); this.dirtyC = true; }
   embedAt(s, wx, wy, ev){ if (!this.cctx) return; const [mx, my] = this.matAt(wx, wy); this.stampFlake(s, mx, my); this.embeds++; ev.embed++; }
 
+  // 白蜡壳：在 (x, y) 附近透出原款的颜色（软边的一团）
+  unveilAt(x, y, r, a){ const X = this.uctx; if (!X) return; const x0 = Math.max(-EXT, x - r), y0 = Math.max(-EXT, y - r), x1 = Math.min(EXT, x + r), y1 = Math.min(EXT, y + r); if (x1 - x0 < 0.01 || y1 - y0 < 0.01) return;
+    const S = 128, T = scratch('veil', S, S), t = T.getContext('2d'); t.setTransform(1, 0, 0, 1, 0, 0); t.globalCompositeOperation = 'source-over'; t.clearRect(0, 0, S, S);
+    const g = t.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2); g.addColorStop(0, `rgba(0,0,0,${a})`); g.addColorStop(0.55, `rgba(0,0,0,${a * 0.85})`); g.addColorStop(1, 'rgba(0,0,0,0)'); t.fillStyle = g; t.fillRect(0, 0, S, S);
+    const k = S / (2 * r); t.globalCompositeOperation = 'source-in'; t.drawImage(bodyCanvas(this.def.under), TS / 2 + x0 * PX, TS / 2 + y0 * PX, (x1 - x0) * PX, (y1 - y0) * PX, (x0 - (x - r)) * k, (y0 - (y - r)) * k, (x1 - x0) * k, (y1 - y0) * k); t.globalCompositeOperation = 'source-over';
+    const m = US / (2 * EXT); X.drawImage(T, US / 2 + (x - r) * m, US / 2 + (y - r) * m, 2 * r * m, 2 * r * m); this.dirtyU = true; }
+
   // 在遮罩上画裂缝：中间亮、两边暗的软线。渲染时按拉伸程度决定露出多宽
   crack(c, ev){ c.done = true; this.cracks++; const X = this.mctx, o = DS / 2, lv = c.lv, sc = [1.3, 1, 0.75][lv], vk = [1, 0.95, 0.87][lv];
     X.globalCompositeOperation = 'lighten'; X.lineJoin = 'round'; X.lineCap = 'round';
@@ -640,6 +655,7 @@ class Dough {
     for (let dj = -c.rk; dj <= c.rk; dj++) for (let di = -c.rk; di <= c.rk; di++){ const i = ci + di, j = cj + dj; if (i < 0 || j < 0 || i > N || j > N) continue;
       const w = 1 - Math.hypot(di, dj) / (c.rk + 1); if (w > 0){ const k = j * N1 + i; this.CD[k] = Math.min(1, this.CD[k] + add * w); } }
     if (lv < 2) ev.flash.push(c);
+    if (this.uctx) this.unveilAt(c.cx, c.cy, [0.27, 0.19, 0.13][lv], [0.5, 0.65, 0.85][lv]);
     const B = bodyData(this.def), bx = Math.max(0, Math.min(TS - 1, Math.round(TS / 2 + c.cx * PX))), by = Math.max(0, Math.min(TS - 1, Math.round(TS / 2 + c.cy * PX))), q = (by * TS + bx) * 4;
     ev.cp.push({ x: this.P[2 * c.k] + c.cx - this.P0[2 * c.k], y: this.P[2 * c.k + 1] + c.cy - this.P0[2 * c.k + 1], lv, col: B[q + 3] > 100 ? `${B[q]},${B[q + 1]},${B[q + 2]}` : this.dcol }); }
   // 碾碎：一块地方被碾到一定程度，壳上再多出几道更细的裂纹
@@ -658,6 +674,7 @@ class Dough {
     for (let dj = -c.rk; dj <= c.rk; dj++) for (let di = -c.rk; di <= c.rk; di++){ const i = ci + di, j = cj + dj; if (i < 0 || j < 0 || i > N || j > N) continue;
       if (Math.hypot(di, dj) <= c.rk * 0.8) this.PE[j * N1 + i] = 1; }
     const s = makeSprite(this.def, c.poly, c.cx, c.cy), r = Math.random();
+    if (this.uctx){ let rr = 0; for (const p of c.poly) rr = Math.max(rr, Math.hypot(p[0] - c.cx, p[1] - c.cy)); this.unveilAt(c.cx, c.cy, Math.max(0.12, rr * 1.7), 1); }
     this.flakes.push({ s, k: c.k, ox: c.cx - this.P0[2 * c.k], oy: c.cy - this.P0[2 * c.k + 1], rot: (r - 0.5) * 0.5, t: 0,
       fall: Math.random() < this.m.drop ? 0.15 + Math.random() * 1.1 : -1 });
     if (this.flakes.length > 110) this.drop(0, ev); }
@@ -694,7 +711,7 @@ const VS = 'attribute vec2 aP;attribute vec2 aT;attribute vec3 aN;attribute floa
 const FS = '#ifdef GL_FRAGMENT_PRECISION_HIGH\n#define HP highp\n#else\n#define HP mediump\n#endif\n' +
   'precision mediump float;uniform sampler2D uB;uniform sampler2D uD;uniform sampler2D uC;uniform sampler2D uX;uniform sampler2D uI;uniform sampler2D uN;uniform vec4 uMx;uniform vec4 uW;uniform float uM;uniform float uBias;uniform float uSh;' +
   'HP float hs(HP vec2 p){HP vec3 q=fract(vec3(p.xyx)*0.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}' +
-  'uniform float uG;uniform float uS;uniform vec3 uDo;uniform vec4 uK;uniform vec3 uFc;uniform vec4 uFk;uniform vec4 uDk;uniform vec4 uFg;uniform float uGf;varying vec2 vT;varying vec3 vN;varying float vA;varying float vS;varying float vF;varying vec2 vI;' +
+  'uniform sampler2D uU;uniform float uVe;uniform float uVg;uniform float uG;uniform float uS;uniform vec3 uDo;uniform vec4 uK;uniform vec3 uFc;uniform vec4 uFk;uniform vec4 uDk;uniform vec4 uFg;uniform float uGf;varying vec2 vT;varying vec3 vN;varying float vA;varying float vS;varying float vF;varying vec2 vI;' +
   'void main(){float fa=smoothstep(0.002,0.022,vF);if(uM>0.5){float a=max(texture2D(uB,vT,uBias).a,fa*0.9);gl_FragColor=mix(vec4(0.0,0.0,0.0,a*uSh),vec4(uDk.yzw*a*uSh*0.9,0.0),uDk.x);return;}' +
   'float stp=1.0-clamp(normalize(vN).z,0.0,1.0);stp=stp*stp;vec4 b=texture2D(uB,vT,stp*6.0);float ba=texture2D(uB,vT).a;vec4 m=texture2D(uD,vT);vec4 cr=texture2D(uC,vT);float al=max(ba,fa);if(al<0.002)discard;vec3 bc=b.rgb/max(b.a,0.002);' +
   // 裂缝：越被拉开露出越宽的面团；壳的断面是一圈浅色的厚度，缝里的面团靠近壳的地方有一点阴影（面团在壳下面一层）
@@ -705,6 +722,8 @@ const FS = '#ifdef GL_FRAGMENT_PRECISION_HIGH\n#define HP highp\n#else\n#define 
   'float op=smoothstep(0.22,0.6,w);float deep=gap*(1.0-smoothstep(0.0,0.3,m.r-t0))*op;vec2 gm=vec2(texture2D(uD,vT+vec2(0.0016,0.0)).r,texture2D(uD,vT+vec2(0.0,0.0016)).r)-m.r;' +
   // 蜡壳裂开的地方会发白（应力发白）：刚裂的细缝是一道亮白线；被拉开了才看得到缝里的阴影
   'vec3 dough=uDo;vec3 shell=bc*(1.0-0.1*rim*(1.0-m.g));shell=mix(shell,mix(vec3(1.0),dough,0.45),lip*0.3*(1.0-m.g));' +
+  // 盲盒白蜡壳：裂过的地方透出原款的颜色，缝里看到的也是原款
+  'float va=0.0;if(uVe>0.5){vec4 u=texture2D(uU,vT);va=u.a;vec3 uc=u.rgb/max(u.a,0.002);shell=mix(shell,uc*(1.0-0.1*rim*(1.0-m.g)),va);dough=mix(dough,uc,smoothstep(0.03,0.35,va));}' +
   // 芯里拌的料（珍珠、闪粉、珍珠岩……）：只在露出面团的地方看得见
   // 芯里拌的料（珍珠、闪粉、珍珠岩……）：只在露出面团的地方看得见
   'vec3 base=mix(shell,dough,bare);vec4 ic=texture2D(uI,vT)*uMx.w;base=base*(1.0-ic.a*bare)+ic.rgb*bare;base=base*(1.0-cr.a)+cr.rgb;float soft=max(bare,cr.a);' +
@@ -749,6 +768,8 @@ const FS = '#ifdef GL_FRAGMENT_PRECISION_HIGH\n#define HP highp\n#else\n#define 
   'vec3 em=gc*(0.34+0.42*vA+0.75*bare+1.5*ag+0.35*yel)*(1.0-0.55*deep)+uDk.yzw*hot*0.25;' +
   'vec3 ef=mix(litF*0.07,uFc*(0.75+0.6*th)+uDk.yzw*ag*0.8,uGf);' +
   'vec3 cd=mix(col*0.05+em,ef,fa);col=mix(col,cd,uDk.x);}' +
+  // 隐藏款：还没揭晓时缝里往外冒金光
+  'if(uVg>0.0){float gw=clamp(gap*1.2+va*(1.0-va)*3.4,0.0,1.0)*uVg;col=mix(col,vec3(1.0,0.8,0.26),min(gw*0.9,0.62))+vec3(1.0,0.84,0.4)*(gap*0.5+gw*0.12)*uVg;}' +
   'gl_FragColor=vec4(col*al,al);}';
 
 // 馅里的碎粒（脆脆、果肉）：一张能平铺的小图
@@ -770,9 +791,9 @@ class GLView {
     const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr);
     if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return; gl.useProgram(pr); this.pr = pr; this.ok = true;
     const U = n => gl.getUniformLocation(pr, n), A = n => gl.getAttribLocation(pr, n);
-    this.u = { R: U('uR'), O: U('uO'), M: U('uM'), Bias: U('uBias'), Sh: U('uSh'), G: U('uG'), S: U('uS'), Do: U('uDo'), K: U('uK'), Fc: U('uFc'), Fk: U('uFk'), Mx: U('uMx'), W: U('uW'), Dk: U('uDk'), Fg: U('uFg'), Gf: U('uGf') };
+    this.u = { R: U('uR'), O: U('uO'), M: U('uM'), Bias: U('uBias'), Sh: U('uSh'), G: U('uG'), S: U('uS'), Do: U('uDo'), K: U('uK'), Fc: U('uFc'), Fk: U('uFk'), Mx: U('uMx'), W: U('uW'), Dk: U('uDk'), Fg: U('uFg'), Gf: U('uGf'), Ve: U('uVe'), Vg: U('uVg') };
     this.a = { P: A('aP'), T: A('aT'), N: A('aN'), A: A('aA'), S: A('aS'), F: A('aF'), I: A('aI') };
-    gl.uniform1i(U('uB'), 0); gl.uniform1i(U('uD'), 1); gl.uniform1i(U('uC'), 2); gl.uniform1i(U('uX'), 3); gl.uniform1i(U('uI'), 4); gl.uniform1i(U('uN'), 5);
+    gl.uniform1i(U('uB'), 0); gl.uniform1i(U('uD'), 1); gl.uniform1i(U('uC'), 2); gl.uniform1i(U('uX'), 3); gl.uniform1i(U('uI'), 4); gl.uniform1i(U('uN'), 5); gl.uniform1i(U('uU'), 6);
     const uv = new Float32Array(V * 2); for (let j = 0; j < N1; j++) for (let i = 0; i < N1; i++){ const k = j * N1 + i; uv[2 * k] = i / N; uv[2 * k + 1] = j / N; }
     const idx = new Uint16Array(N * N * 6); let q = 0;
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++){ const a = j * N1 + i, b = a + 1, c = a + N1, d = c + 1; idx.set([a, b, c, b, d, c], q); q += 6; }
@@ -789,7 +810,8 @@ class GLView {
     gl.activeTexture(gl.TEXTURE4); this.tI = this.tex(false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, blank);
     gl.activeTexture(gl.TEXTURE5); this.tN = this.tex(true); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, noiseTex()); gl.generateMipmap(gl.TEXTURE_2D);
-    this.w = canvas.width; this.h = canvas.height; this.upD = 0; this.upC = 0; this.upI = 0; }
+    gl.activeTexture(gl.TEXTURE6); this.tU = this.tex(false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, blank);
+    this.w = canvas.width; this.h = canvas.height; this.upD = 0; this.upC = 0; this.upI = 0; this.upU = 0; }
   tex(mip){ const gl = this.gl, t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); return t; }
@@ -850,6 +872,9 @@ class GLView {
     if (fl && fl.bits && this.xFor !== fl){ gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bitsTex(fl)); this.xFor = fl; }
     gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this.tI);
     if (fresh || (d.dirtyI && now - this.upI > 50)){ gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, d.icv || this.blank); d.dirtyI = false; this.upI = now; }
+    gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, this.tU);
+    if (d.ucv && (fresh || (d.dirtyU && now - this.upU > 60))){ gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, d.ucv); d.dirtyU = false; this.upU = now; }
+    gl.uniform1f(this.u.Ve, d.ucv ? 1 : 0); gl.uniform1f(this.u.Vg, d.ucv && d.def.veilGold ? 0.72 + 0.18 * Math.sin(now / 140) : 0);
     gl.uniform4f(this.u.Mx, d.icv ? d.glit : 0, fl && fl.glitter ? 1 : 0, (now / 1000) % 600, d.icv ? 1 : 0);
     const m = d.m, dc = rgb(d.def.dough), K = d.core, fc = rgb(fl ? fl.col : '255,255,255'); gl.uniform2f(this.u.R, this.w, this.h); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.bI2);
     gl.uniform4f(this.u.K, K.gloss, K.sheen, K.sss, K.grain); gl.uniform3f(this.u.Fc, fc[0], fc[1], fc[2]); gl.uniform4f(this.u.Fk, fl ? fl.gloss : 0, fl ? fl.shin : 10, fl && fl.bits ? 1 : 0, fl ? fl.sss : 0);
@@ -1073,7 +1098,7 @@ class Stage {
     this.glc.width = Math.round(this.w * gd); this.glc.height = Math.round(this.h * gd); this.fx.width = Math.round(this.w * this.dpr); this.fx.height = Math.round(this.h * this.dpr); this.fxNew = true;
     this.view.w = this.w; this.view.h = this.h; this.cx = this.w / 2; this.cy = this.h * 0.44; this.R = Math.max(70, Math.min(this.w * 0.33, this.h * 0.24, 230));
     if (this.layoutFn){ const o = this.layoutFn(this.w, this.h); this.cx = o.cx; this.cy = o.cy; this.R = o.R; } this.freshBag(); }
-  load(def, dough){ this.def = def; this.d = dough || new Dough(def, true); this.rwUsed = !!dough; /* 倒放出来的那颗不能再倒放：每颗只能倒放一次 */ this.done = false; this.presses = 0; this.started = 0; this.replay = null; this.rec = null; this.rw = null; this.frz = null; this.hist = null; this.mists.length = 0; this.wasCold = false; Snd.ice = 0;
+  load(def, dough){ this.def = def; this.d = dough || new Dough(def, true); this.rwUsed = !!dough; /* 倒放出来的那颗不能再倒放：每颗只能倒放一次 */ this.done = false; this.presses = 0; this.started = 0; this.replay = null; this.rec = null; this.rw = null; this.frz = null; this.hist = null; this.mists.length = 0; this.wasCold = false; this.veilT = null; Snd.ice = 0;
     this.bagId = def.bag || this.userBag || this.bagId; if (!def.glow){ this.dark = false; this.view.dark = false; }
     this.falling.length = 0; this.table.length = 0; this.absorb.length = 0; this.flashes.length = 0; this.texts.length = 0; this.lastPct = -1; this.saidFull = false;
     this.parts.length = 0; if (this.jets) this.jets.length = 0; this.ripples.length = 0; this.combo = 0; this.cbig = 0; this.mile = 0; this.crushes = 0; this.maxCombo = 0; this.beadsOut = 0; this.freshBag(); }
@@ -1148,7 +1173,16 @@ class Stage {
     fr.P.set(d.P); fr.Z.set(d.Z); fr.FZ.set(d.FZ); fr.OP.set(d.OP); fr.cz = d.crazed; H.f.push(fr);
     // 记满了就隔一张扔一张、间隔翻倍：捏多久都只占几 MB，从头到尾都有
     if (H.f.length >= 48){ const keep = []; H.f.forEach((q, i) => (i % 2 ? H.pool : keep).push(q)); H.f = keep; H.iv *= 2; } }
-  canRewind(){ return !!(this.d && this.presses && !this.rw && !this.rwUsed); }
+  canRewind(){ return !!(this.d && this.presses && !this.rw && !this.rwUsed && !this.d.ucv); }
+  // ---------- 盲盒揭晓 ----------
+  veilPct(){ const d = this.d; return d && d.ucv ? Math.min(1, Math.max(d.crazed / 0.24, d.cracks / 85, this.presses / 18)) : 1; }   // 离揭晓还差多少（软的款裂得慢，所以捏够次数也算）
+  unveil(){ const d = this.d; if (!d || !d.ucv || this.veilT != null) return false; this.veilT = 0; if (this.replay) this.endReplay();
+    for (const fl of d.flakes){ const [x, y] = d.flakePos(fl), sx = this.cx + x * this.R, sy = this.sy(x, y), a = Math.atan2(y, x) + (Math.random() - 0.5) * 0.9, er = this.R * (1.25 + Math.random() * 0.55);   // 粘在上面的碎壳全崩开
+      this.falling.push({ s: fl.s, x0: sx, y0: sy, x1: this.cx + Math.cos(a) * er, y1: this.cy + Math.sin(a) * er * 0.92 + 6, t: 0, dur: 0.34 + Math.random() * 0.3, h: 30 + Math.random() * 70, rot: fl.rot, vr: (Math.random() - 0.5) * 7 }); }
+    d.flakes.length = 0; this.sparkle(this.cx, this.cy - this.R * 0.3, d.def.veilGold ? 110 : 55); this.shake = Math.max(this.shake, d.def.veilGold ? 9 : 5); this.lastTouch = this.t;
+    Snd.restore(); if (d.def.veilGold) setTimeout(() => Snd.fanfare(), 260); buzz([20, 40, 40]); return true; }
+  veilStep(dt){ this.veilT += dt; this.lastTouch = this.t; const d = this.d, X = d.uctx; X.globalAlpha = Math.min(1, dt * 8); X.drawImage(bodyCanvas(d.def.under), 0, 0, US, US); X.globalAlpha = 1; d.dirtyU = true;
+    if (this.veilT < 0.55) return; const real = d.def.under; d.def = real; this.def = real; d.ucv = d.uctx = null; this.veilT = null; d.cctx.clearRect(0, 0, CS, CS); d.dirtyC = true; this.cb.onReveal && this.cb.onReveal(real); this.ui(); }
   rewind(){ const d = this.d; if (!this.canRewind()) return false; if (this.replay) this.endReplay();
     const H = this.hist && this.hist.d === d ? this.hist : null, fresh = new Dough(this.def, true), R = this.R;
     const seq = [{ P: d.P.slice(), Z: d.Z.slice(), FZ: d.FZ.slice(), OP: d.OP.slice(), cz: d.crazed }, ...(H ? H.f.slice().reverse() : []), { P: fresh.P, Z: fresh.Z, FZ: fresh.FZ, OP: fresh.OP, cz: 0 }];
@@ -1316,6 +1350,8 @@ class Stage {
     for (let i = this.texts.length - 1; i >= 0; i--){ const t = this.texts[i]; t.life -= dt * 1.5; t.y -= dt * 40; if (t.life <= 0) this.texts.splice(i, 1); }
     this.shake *= Math.pow(0.001, dt);
     const pct = Math.round((1 - Math.min(1, d.crazed)) * 100); if (pct !== this.lastPct){ this.lastPct = pct; this.cb.onProgress && this.cb.onProgress(pct); }
+    if (d.ucv){ if (this.veilT != null) this.veilStep(dt); else if (this.veilPct() >= 1) this.unveil();
+      else if (d.def.veilGold && d.cracks && Math.random() < dt * 5) this.sparkle(this.cx + (Math.random() - 0.5) * this.R * 1.1, this.cy + (Math.random() - 0.6) * this.R * 0.8, 1); }   // 隐藏款：时不时往外蹦金星
     if (!this.done && d.crazed >= 0.9){ this.done = true; buzz([20, 40, 30, 40, 50]); Snd.fanfare(); this.sparkle(this.cx, this.cy - this.R * 0.3, this.perk.big ? 90 : 40);
       this.cb.onDone && this.cb.onDone({ cracks: d.cracks, peels: d.peels, embeds: d.embeds, crushes: this.crushes, combo: this.maxCombo, beads: this.beadsOut, popped: d.popped, fill: d.fill && d.fill.label, presses: this.presses, secs: Math.max(1, Math.round(this.t - this.started)) }); } }
   // ---------- 爽感：戳碎桌上的碎片、碎屑飞溅、连击、里程碑 ----------
@@ -1605,5 +1641,5 @@ const LV = {
   init(S){ if (typeof S.xp !== 'number' || !isFinite(S.xp) || S.xp < 0) S.xp = Math.min(1500, (S.played | 0) * 40); }
 };
 
-window.CP = { LV, Stage, Dough, Snd, drawThumb, thumb, bodyCanvas, forget, forgetThumb, CAN, MAT, GEST, CORE, MAT_CORE, FILL, BAGS, MIX, mixOf, rng, hash, buzz };
+window.CP = { veilDef, LV, Stage, Dough, Snd, drawThumb, thumb, bodyCanvas, forget, forgetThumb, CAN, MAT, GEST, CORE, MAT_CORE, FILL, BAGS, MIX, mixOf, rng, hash, buzz };
 })();

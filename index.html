@@ -343,6 +343,37 @@ main{max-width:1080px;margin:0 auto;padding:0 20px 170px}
 .mkcard .mk-free{font-style:normal;font-size:13px;font-weight:700;color:#ff6b88}
 .mkcard .chev{flex:none;width:18px;height:18px;opacity:.6}
 .bbcard{background:linear-gradient(135deg,#1d1d1f 0%,#3b1b34 100%)}
+/* 连着捏、拆蜡壳：首页两个半宽入口、捏捏台底栏；盲盒保底进度；蜡壳揭晓 */
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;max-width:560px;margin:0 auto 14px}
+.duocard{display:grid;justify-items:start;align-content:start;gap:3px;min-width:0;padding:16px;border-radius:22px;background:#fff;color:var(--ink);box-shadow:0 0 0 1px rgba(0,0,0,.06);text-align:left;transition:transform .2s var(--ease)}
+.duocard:active{transform:scale(.98)}
+.duocard svg{width:40px;height:40px;margin-bottom:9px}
+.duocard b{font-size:17px;font-weight:700;letter-spacing:-.01em}
+.duocard small{font-size:13px;color:var(--mute)}
+.duocard em{font-style:normal;font-size:13px;font-weight:700;color:#ff2d55}
+.duocard em.mute{color:var(--mute)}
+.stage.solo .dock>.tray,.stage.solo .dock>#bagBtn,.stage.solo .dock>#reformBtn,.stage.solo .dock>#skipBtn{display:none}
+.solobar{flex:1;display:flex;align-items:center;gap:8px;min-width:0}
+.solobar[hidden]{display:none}
+.solobar button{white-space:nowrap;min-height:46px}
+.solobar .grow{flex:1}
+.finfo{flex:1;min-width:0;display:grid;gap:7px;padding:0 8px}
+.finfo p{margin:0;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.finfo b{font-size:14px;white-space:nowrap}
+.finfo span{font-size:12px;font-weight:600;color:#ff2d55;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.finfo.got span{color:var(--mute)}
+.fbar{display:block;height:6px;border-radius:3px;background:rgba(127,127,135,.2);overflow:hidden}
+.fbar u{display:block;height:100%;border-radius:3px;background:#ff2d55;transition:width .3s}
+.finfo.got .fbar u{background:#a1a1a6}
+.pity{margin-top:10px;padding:11px 13px;border-radius:14px;background:#fff;display:grid;gap:8px}
+.pity p{margin:0;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.pity b{font-size:15px;color:var(--ink)}
+.pity span{font-size:12px;font-weight:600;color:var(--mute)}
+.vbar{display:block;width:min(220px,56vw);height:7px;margin:11px auto 0;border-radius:4px;background:rgba(29,29,31,.1);overflow:hidden}
+.vbar u{display:block;width:0;height:100%;border-radius:4px;background:#ff2d55;transition:width .25s}
+.hint .vbig{display:inline-block;font-size:22px;font-weight:800;animation:vpop .45s var(--ease)}
+.hint .vbig.hid{font-size:27px;color:#ff2d55}
+@keyframes vpop{from{transform:scale(1.55);opacity:0}}
 .bbstack{display:grid;gap:12px}
 .bbh{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:2px}
 .bbh .h,.bbres .r{position:relative;border-radius:14px;overflow:hidden;background:#f4f4f7;text-align:center;padding-bottom:7px}
@@ -514,6 +545,17 @@ main{max-width:1080px;margin:0 auto;padding:0 20px 170px}
     <p class="lede"><span>脆壳一捏就裂，捏哪儿留哪儿。</span><span>照着真东西做，一直捏，会整颗爆浆。</span></p>
   </section>
 
+  <div class="duo">
+    <button id="flowCard" class="duocard" type="button" aria-label="连着捏：往上一滑换下一颗，每天免费 5 颗">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="20" fill="#1d1d1f"/><path d="M13 18l7-7 7 7M13 28l7-7 7 7" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <b>连着捏</b><small>上滑换下一颗</small><em id="flowSub"></em>
+    </button>
+    <button id="waxCard" class="duocard" type="button" aria-label="拆蜡壳：花捏币拿一颗白蜡壳，捏开才知道是哪一款">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><defs><radialGradient id="waxG" cx=".35" cy=".32" r=".75"><stop offset="0" stop-color="#fffdf8"/><stop offset="1" stop-color="#d9cfc3"/></radialGradient></defs><circle cx="20" cy="20" r="20" fill="url(#waxG)"/><path d="M6.5 13l8 5.5-3 6 9-2 2 8.500 6-6.500 6 4" fill="none" stroke="#ff2d55" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.5 13l8 5.5-3 6 9-2 2 8.500 6-6.500 6 4" fill="none" stroke="#ffd0da" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <b>拆蜡壳</b><small>捏开才知道是谁</small><em id="waxSub"></em>
+    </button>
+  </div>
+
   <button id="mkCard" class="mkcard" type="button" aria-label="做捏捏：自己配面团、馅、壳和袋子，选完看总价">
     <span class="mk-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="13" r="7.2"/><path d="M7.6 10.4a4.6 4.6 0 0 1 3-1.7"/><path d="M19 3.5v5M16.5 6h5"/></svg></span>
     <span class="mkc-t"><b>做一颗自己的捏捏</b><small>面团、馅、壳、袋子，每样都有价</small><em class="mk-free" id="mkFree">今日第 1 颗免费</em></span>
@@ -581,6 +623,7 @@ main{max-width:1080px;margin:0 auto;padding:0 20px 170px}
     <button id="bagBtn" class="ghost bagbtn" type="button" aria-haspopup="menu" aria-expanded="false"></button>
     <button id="reformBtn" class="ghost" type="button">搓圆</button>
     <button id="skipBtn" class="primary" type="button">下一颗</button>
+    <div class="solobar" id="soloBar" hidden></div>
   </footer>
   <div class="bagpick" id="bagPick" role="menu" aria-label="选袋子" hidden></div>
   <div class="sheet" id="sheet" hidden></div>
@@ -619,11 +662,11 @@ main{max-width:1080px;margin:0 auto;padding:0 20px 170px}
   <div class="panel">
     <header class="ph"><h2 id="bbT">盲盒捏捏</h2><span class="pill num"><i class="coin"></i><span id="bbCoins">0</span></span><button class="round x" type="button" data-close aria-label="关闭"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
     <div id="bbBuy" class="bbstack">
-      <section class="blk hot"><h3>隐藏款<span class="tgc" id="bbPct"></span></h3><p>只有盲盒才开得到，买不到、解锁不了。</p><div class="bbh" id="bbHid"></div></section>
+      <section class="blk hot"><h3>隐藏款<span class="tgc" id="bbPct"></span></h3><p>只有盲盒才开得到，买不到、解锁不了。</p><div class="bbh" id="bbHid"></div><div class="pity" id="bbPity"></div></section>
       <section class="blk"><h3>一次开几个</h3><div class="bbn" id="bbN" role="group" aria-label="一次开几个"></div><p id="bbPrice"></p><div class="btns"><button class="primary wide" id="bbGo" type="button">开盲盒</button></div><p class="soft" id="bbNote"></p></section>
     </div>
     <div id="bbOut" class="bbstack" hidden>
-      <section class="blk" id="bbOutBlk"><h3 id="bbOutT">开出来了</h3><div class="bbres" id="bbRes"></div><div class="btns"><button class="primary" id="bbAgain" type="button">再开一次</button><button class="ghost" id="bbToStock" type="button">去收纳盒</button></div></section>
+      <section class="blk" id="bbOutBlk"><h3 id="bbOutT">开出来了</h3><div class="bbres" id="bbRes"></div><p class="soft" id="bbOutPity"></p><div class="btns"><button class="primary" id="bbAgain" type="button">再开一次</button><button class="ghost" id="bbToStock" type="button">去收纳盒</button></div></section>
     </div>
     <button class="ghost wide" id="bbStockLink" type="button"></button>
   </div>

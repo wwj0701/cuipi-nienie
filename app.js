@@ -6,7 +6,8 @@ const ITEMS = window.CP_ITEMS.filter(d => !d.bb), BB = window.CP_ITEMS.filter(d 
 const coreOf = d => CORE[d.core || MAT_CORE[d.mat]], fillOf = d => d.fill ? (d.fill.label ? Object.assign({}, FILL[d.fill.kind], { label: d.fill.label }) : FILL[d.fill.kind]) : null;
 // 缩略图要现场渲染，一帧只画一张，免得一打开页面卡住
 const thumbQ = []; let thumbBusy = false;
-function drawThumb(cv, def){ thumbQ.push([cv, def]); if (!thumbBusy){ thumbBusy = true; requestAnimationFrame(pumpThumbs); } }
+// first = 弹窗里正看着的，插队先画
+function drawThumb(cv, def, first){ thumbQ[first ? 'unshift' : 'push']([cv, def]); if (!thumbBusy){ thumbBusy = true; requestAnimationFrame(pumpThumbs); } }
 function pumpThumbs(){ const t0 = performance.now(); while (thumbQ.length && performance.now() - t0 < 12){ const [cv, def] = thumbQ.shift(); if (cv.isConnected) drawNow(cv, def); }
   if (thumbQ.length) requestAnimationFrame(pumpThumbs); else thumbBusy = false; }
 const $ = id => document.getElementById(id);
@@ -27,7 +28,7 @@ const GI = {
 let gest = 'poke';
 const KEY = 'cpnn-v2';
 let S = { coins: 120, fan: 0, basket: {}, queue: [], qi: 0, bag: 'clear',
-  bx: {}, bbDay: '', me: null, from: null, thanked: false, friends: [], used: [], share: { day: '', n: 0 }, giftDay: '', unlocked: [], played: 0, best: 0, ad: { day: '', n: 0 }, adLock: {}, sign: { c: 0, last: '' }, recipes: [], diyDay: '' };
+  bx: {}, bbDay: '', bbPity: 5, bbTk: 0, flow: { p: 0, boxDay: '', day: '', used: 0 }, wax: null, me: null, from: null, thanked: false, friends: [], used: [], share: { day: '', n: 0 }, giftDay: '', unlocked: [], played: 0, best: 0, ad: { day: '', n: 0 }, adLock: {}, sign: { c: 0, last: '' }, recipes: [], diyDay: '' };
 let stage = null, run = { n: 0, coins: 0 }, gift = '', filter = 'all', inbox = null, lastRun = null, pv = null;
 
 // ---- 小工具 ----
@@ -61,6 +62,9 @@ function clean(){
   if (typeof S.coins !== 'number' || !isFinite(S.coins)) S.coins = 120;
   S.fan = S.fan ? 1 : 0;
   { const bx = {}; if (S.bx && typeof S.bx === 'object') for (const k in S.bx) if (byId[k] && !byId[k].diy && S.bx[k] > 0) bx[byId[k].id] = Math.min(99, (bx[byId[k].id] | 0) + (S.bx[k] | 0)); S.bx = bx; if (typeof S.bbDay !== 'string') S.bbDay = ''; }
+  S.bbPity = typeof S.bbPity === 'number' && S.bbPity >= 0 ? Math.min(S.bbPity | 0, BB_PITY - 1) : 5; S.bbTk = Math.max(0, S.bbTk | 0);   // 保底进度、连着捏掉下来还没开的盲盒
+  if (!S.flow || typeof S.flow !== 'object') S.flow = {}; S.flow = { p: Math.max(0, Math.min(FLOW_EVERY - 1, S.flow.p | 0)), boxDay: typeof S.flow.boxDay === 'string' ? S.flow.boxDay : '', day: typeof S.flow.day === 'string' ? S.flow.day : '', used: Math.max(0, S.flow.used | 0) };   // 连着捏：离下一个盲盒捏了几颗、今天用掉几颗免费的
+  S.wax = S.wax && typeof S.wax === 'object' && byId[S.wax.id] && !byId[S.wax.id].bb && !byId[S.wax.id].diy ? { id: byId[S.wax.id].id, rare: !!S.wax.rare } : null;   // 付了钱还没拆开的那颗蜡壳
   if (!S.sign || typeof S.sign !== 'object' || !(S.sign.c >= 0)) S.sign = { c: 0, last: '' };
   const b = {}; for (const k in S.basket || {}) if (byId[k] && S.basket[k] > 0) b[byId[k].id] = Math.min(9, (b[byId[k].id] || 0) + (S.basket[k] | 0)); S.basket = b;
   S.queue = Array.isArray(S.queue) ? S.queue.filter(q => q && byId[q.id]) : []; S.qi = Math.max(0, Math.min(S.qi | 0, S.queue.length - 1));
@@ -284,18 +288,25 @@ function buyUnlock(id){ const d = byId[id]; if (!d || !locked(d) || S.coins < d.
 // ---- 盲盒捏捏：花捏币开盲盒（一次最多 10 个），开到的存进收纳盒，想捏时取出来，也能送好友 ----
 // 隐藏款（bb）只有盲盒开得到：买不到、解锁不了、不上货架。开盲盒 1% 概率开到；其余是货架上的款，没捏过的更容易开到
 const BB_COST = 25, BB_MAX = 10, STOCK_MAX = 99, BB_HID = 0.01;
+const BB_PITY = 50;   // 保底：连着 50 个里必出 1 个隐藏款（开到隐藏款就从头数）
+const FLOW_EVERY = 10, FLOW_RARE = 1 / 30;   // 连着捏：每捏裂 10 颗掉 1 个盲盒（每天最多 1 个）；偶尔混进一颗平时锁着的稀有款
+const FLOW_FREE = 5, FLOW_PRICE = 10;        // 连着捏：每天免费 5 颗，之后每颗 10 币
+const WAX_COST = 20, WAX_RARE = 1 / 20, WAX_BACK = Math.round(WAX_COST * 0.6);   // 拆蜡壳：20 币一颗，捏完返六成；偶尔拆出平时锁着的稀有款
+const bbFreeN = () => (bbFree() ? 1 : 0) + (S.bbTk | 0);
+const pityLeft = () => Math.max(1, BB_PITY - S.bbPity);
 const bbFree = () => S.bbDay !== today();
 const stockN = () => Object.values(S.bx).reduce((a, n) => a + n, 0);
 const stockLeft = () => Math.max(0, STOCK_MAX - stockN());
-const bbCost = n => Math.max(0, n * BB_COST - (bbFree() ? BB_COST : 0));
+const bbCost = n => Math.max(0, n - bbFreeN()) * BB_COST;
 const bbMax = () => Math.max(0, Math.min(BB_MAX, stockLeft()));
 const hasBB = d => S.unlocked.includes(d.id);
 const shortName = d => d.name.replace(/^(红宝石|银河夜光|帝王绿)/, '');
 let bbN = 1;
 function stockAdd(id, k){ const d = byId[id]; if (!d) return; const n = Math.max(0, Math.min(STOCK_MAX, (S.bx[d.id] | 0) + k)); if (n) S.bx[d.id] = n; else delete S.bx[d.id]; }
-function bbUI(){ const f = $('bbFree'); if (!f) return; const n = stockN(); f.textContent = bbFree() ? '今日第 1 个免费' : n ? `收纳盒里有 ${n} 颗` : `每个 ${BB_COST} 捏币`; }
-function bbDraw(){
-  if (BB.length && Math.random() < BB_HID){ const nw = BB.filter(d => !hasBB(d)), from = nw.length ? nw : BB, d = from[(Math.random() * from.length) | 0]; return { d, hidden: true, dup: hasBB(d) }; }
+function bbUI(){ const f = $('bbFree'); if (f){ const n = bbFreeN(); f.textContent = n ? `现在能免费开 ${n} 个` : `再开 ${pityLeft()} 个，必出隐藏款`; }
+  tilesUI(); }
+function bbDraw(sure){   // sure = 保底到了，这个一定是隐藏款
+  if (BB.length && (sure || Math.random() < BB_HID)){ const nw = BB.filter(d => !hasBB(d)), from = nw.length ? nw : BB, d = from[(Math.random() * from.length) | 0]; return { d, hidden: true, dup: hasBB(d) }; }
   const pool = ITEMS.filter(d => !locked(d) && !lvLocked(d)), w = pool.map(d => S.met.includes(d.id) ? 1 : 3); let r = Math.random() * w.reduce((a, b) => a + b, 0);
   for (let i = 0; i < pool.length; i++){ r -= w[i]; if (r < 0) return { d: pool[i], hidden: false, fresh: !S.met.includes(pool[i].id) }; }
   const d = pool[pool.length - 1]; return { d, hidden: false, fresh: !S.met.includes(d.id) }; }
@@ -303,22 +314,24 @@ function openBB(){ renderBBBuy(); openModal('bbM'); }
 function renderBBBuy(){
   $('bbBuy').hidden = false; $('bbOut').hidden = true; $('bbCoins').textContent = S.coins; $('bbPct').textContent = `每个盲盒 ${Math.round(BB_HID * 1000) / 10}%`;
   const hid = $('bbHid'); hid.innerHTML = BB.map(d => `<div class="h"><canvas></canvas><b>${esc(shortName(d))}</b>${hasBB(d) || S.bx[d.id] ? `<em>${S.bx[d.id] ? '×' + S.bx[d.id] : '已有'}</em>` : ''}</div>`).join('');
-  hid.querySelectorAll('canvas').forEach((cv, i) => drawThumb(cv, BB[i]));
+  hid.querySelectorAll('canvas').forEach((cv, i) => drawThumb(cv, BB[i], true));
+  $('bbPity').innerHTML = `<p><b>再开 ${pityLeft()} 个，必出隐藏款</b><span class="num">${S.bbPity} / ${BB_PITY}</span></p><i class="fbar"><u style="width:${S.bbPity / BB_PITY * 100}%"></u></i>`;
   const max = bbMax(); bbN = Math.max(1, Math.min(bbN, max || 1));
   $('bbN').innerHTML = [1, 3, 5, 10].map(v => `<button type="button" data-n="${v}" aria-pressed="${v === bbN}" ${v > max ? 'disabled' : ''}>${v} 个</button>`).join('');
   const c = bbCost(bbN), short = c > S.coins, full = max < 1;
-  $('bbPrice').innerHTML = `<b>${c ? c + ' 捏币' : '免费'}</b>${bbFree() ? ' · 含今日免费 1 个，省 ' + BB_COST + ' 币' : ''}　余额 ${S.coins}`;
+  const fr = Math.min(bbN, bbFreeN()); $('bbPrice').innerHTML = `<b>${c ? c + ' 捏币' : '免费'}</b>${fr ? ` · 含免费 ${fr} 个，省 ${fr * BB_COST} 币` : ''}　余额 ${S.coins}`;
   const go = $('bbGo'); go.textContent = full ? '收纳盒满了' : short ? `还差 ${c - S.coins} 捏币` : c ? `开 ${bbN} 个 · ${c} 币` : `免费开 ${bbN} 个`; go.disabled = full || short;
-  $('bbNote').textContent = `其余是货架上的款，没捏过的更容易开到。收纳盒 ${stockN()} / ${STOCK_MAX}。`; $('bbStockLink').textContent = `收纳盒 ${stockN()} / ${STOCK_MAX}　·　去看看`; }
+  $('bbNote').textContent = '其余是货架上的款，没捏过的更容易开到。'; $('bbStockLink').textContent = `收纳盒 ${stockN()} / ${STOCK_MAX}　·　去看看`; }
 function bbOpen(){ const n = Math.min(bbN, bbMax()); if (n < 1) return; const c = bbCost(n); if (c > S.coins){ toast(`还差 ${c - S.coins} 捏币`); return; } Snd.init();
-  S.coins -= c; if (bbFree()) S.bbDay = today();
-  const res = []; for (let i = 0; i < n; i++){ const r = bbDraw(); stockAdd(r.d.id, 1); if (r.hidden && !hasBB(r.d)) S.unlocked.push(r.d.id); res.push(r); }
-  save(); coinsUI(); $('bbCoins').textContent = S.coins; $('bbStockLink').textContent = `收纳盒 ${stockN()} / ${STOCK_MAX}　·　去看看`;
+  S.coins -= c; { let k = n; if (bbFree()){ S.bbDay = today(); k--; } S.bbTk -= Math.min(S.bbTk, Math.max(0, k)); }   // 先用今天免费的，再用掉下来的
+  const res = []; for (let i = 0; i < n; i++){ const r = bbDraw(S.bbPity + 1 >= BB_PITY); S.bbPity = r.hidden ? 0 : S.bbPity + 1; stockAdd(r.d.id, 1); if (r.hidden && !hasBB(r.d)) S.unlocked.push(r.d.id); res.push(r); }
+  save(); coinsUI();
+  $('bbOutPity').textContent = `再开 ${pityLeft()} 个，必出隐藏款`; $('bbCoins').textContent = S.coins; $('bbStockLink').textContent = `收纳盒 ${stockN()} / ${STOCK_MAX}　·　去看看`;
   const hid = res.filter(r => r.hidden), nw = res.filter(r => !r.hidden && r.fresh).length;
   $('bbBuy').hidden = true; $('bbOut').hidden = false; $('bbOutT').textContent = hid.length ? '开出隐藏款！' : n > 1 ? `开出 ${n} 个` : '开出来了';
   const box = $('bbRes'); box.innerHTML = res.map(r => `<div class="r${r.hidden ? ' hid' : ''}${!r.hidden && r.fresh ? ' nw' : ''}"><canvas></canvas><b>${esc(r.hidden ? shortName(r.d) : r.d.name)}</b>${r.hidden ? `<em>${r.dup ? '隐藏款 +1' : '隐藏款'}</em>` : r.fresh ? '<em>没捏过</em>' : ''}</div>`).join('');
-  box.querySelectorAll('canvas').forEach((cv, i) => drawThumb(cv, res[i].d));
-  $('bbAgain').textContent = bbMax() < 1 ? '收纳盒满了' : bbFree() ? '再开一次（今日免费）' : '再开一次'; $('bbAgain').disabled = bbMax() < 1;
+  box.querySelectorAll('canvas').forEach((cv, i) => drawThumb(cv, res[i].d, true));
+  $('bbAgain').textContent = bbMax() < 1 ? '收纳盒满了' : bbFreeN() ? '再开一次（有免费的）' : '再开一次'; $('bbAgain').disabled = bbMax() < 1;
   setTimeout(() => Snd.coin(), 120); if (hid.length) setTimeout(() => Snd.chime(4), 520);
   toast(hid.length ? `开到隐藏款「${hid[0].d.name}」！已放进收纳盒` : `${n} 个都放进收纳盒了${nw ? '，' + nw + ' 个是没捏过的' : ''}`); }
 function openStock(){ renderStock(); openModal('stockM'); }
@@ -329,7 +342,7 @@ function renderStock(){
   box.innerHTML = ids.length ? ids.map(id => { const d = byId[id];
     return `<div class="s" data-id="${id}"><canvas></canvas><div class="st"><b>${esc(d.name)}</b><small>×${S.bx[id]} · ${esc(descOf(d))}</small>${d.bb ? '<span class="tgc">盲盒限定</span>' : ''}</div><div class="ab"><button type="button" class="primary" data-act="play">捏一颗</button><button type="button" class="ghost" data-act="gift">送好友</button></div></div>`; }).join('')
     : '<div class="empty">收纳盒是空的<br>去开几个盲盒吧</div>';
-  box.querySelectorAll('canvas').forEach((cv, i) => drawThumb(cv, byId[ids[i]])); }
+  box.querySelectorAll('canvas').forEach((cv, i) => drawThumb(cv, byId[ids[i]], true)); }
 function playStock(id){ const d = byId[id]; if (!d || (S.bx[id] | 0) < 1) return; Snd.init();
   stockAdd(d.id, -1); S.queue = [...S.queue.filter(q => !gone(q)), { id: d.id, done: false, blind: true }]; S.qi = S.queue.length - 1; run = { n: 0, coins: 0 }; gift = ''; save(); closeModal('stockM'); openStage(S.qi); }
 function giftStock(id){ const d = byId[id]; if (!d || (S.bx[id] | 0) < 1) return; Snd.init();
@@ -437,13 +450,108 @@ function shareRecipe(R){ const id = DIY.enc(R), d = DIY.def(id); if (!d) return;
 function mkCardUI(){ $('mkFree').hidden = !diyFree(); }
 
 // ---- 捏捏台 ----
-function openStage(at){ $('stage').hidden = false; document.body.style.overflow = 'hidden'; inbox = null; renderInbox();
-  if (!stage){ stage = new Stage({ gl: $('cvGL'), fx: $('cv') }, { onProgress, onDone, onTouch, onMilestone, onUi: sideUI, onRewound }); $('nogl').hidden = stage.ok; setGesture(gest, true); setBag(S.bag, true); }
+function showStage(){ $('stage').hidden = false; document.body.style.overflow = 'hidden'; inbox = null; renderInbox();
+  if (!stage){ stage = new Stage({ gl: $('cvGL'), fx: $('cv') }, { onProgress, onDone, onTouch, onMilestone, onUi: sideUI, onRewound, onReveal }); $('nogl').hidden = stage.ok; setGesture(gest, true); setBag(S.bag, true); }
   stage.setPerks(LV.perks(lvNow()));
-  stage.resize(); coinsUI(); buildTray();
+  stage.resize(); coinsUI(); }
+function openStage(at){ mode = null; soloUI(false); showStage(); buildTray();
   const i = typeof at === 'number' && S.queue[at] && !gone(S.queue[at]) ? at : S.queue.findIndex(q => !gone(q)); S.qi = i < 0 ? 0 : i; loadCurrent(); stage.start(); $('cv').focus({ preventScroll: true }); }
 function closeStage(){ if (stage) stage.stop(); $('stage').hidden = true; document.body.style.overflow = '';
-  if (!left()){ S.queue = []; S.qi = 0; } save(); renderShop(); }
+  if (mode && mode.kind === 'wax' && !mode.shown && mode.bought) setTimeout(() => toast('这颗给你留着，下次点“拆蜡壳”接着拆'), 30);
+  mode = null; flowAnim = false; swipe = null; soloUI(false);
+  if (!left()){ S.queue = []; S.qi = 0; } save(); renderShop(); bbUI(); }
+
+// ---- 单颗模式（不走篮子）：连着捏、拆蜡壳 ----
+// 连着捏：进去就是一颗随机的，在空白处往上一滑换下一颗。不返捏币、不进图鉴；每天免费 FLOW_FREE 颗，之后每颗 FLOW_PRICE 币。
+// 拆蜡壳：端上一颗纯白蜡壳，裂缝里透出本来的颜色（稀有款冒金光），裂够了壳全崩开才知道是谁，捏完返六成。盲盒专属款不在里面。
+// 两样都是第一次碰到那颗才扣钱；蜡壳扣了钱没拆开就退出，记在 S.wax 里，下次接着拆。
+let mode = null, flowSeen = [], flowAnim = false, swipe = null;
+function soloUI(on){ $('stage').classList.toggle('solo', on); $('soloBar').hidden = !on; if (on) $('bagPick').hidden = true; }
+function openSolo(m){ mode = m; showStage(); soloUI(true); loadSolo(); stage.start(); $('cv').focus({ preventScroll: true }); }
+function loadSolo(){ const d = mode.d; stage.load(d); $('stage').style.setProperty('--tint', d.tint); $('lightBtn').hidden = !d.glow; lightUI(); sideUI(); $('sheet').hidden = true; soloHead(); soloHint(); soloBar(); }
+function soloHead(){ const m = mode, d = m.d; $('nowName').textContent = d.name;
+  if (m.kind === 'wax' && !m.shown){ $('nowIdx').textContent = '拆蜡壳 · 捏开才知道里面是谁'; return; }
+  $('nowIdx').innerHTML = `${m.kind === 'wax' ? '拆出来的' : m.rare ? '稀有款 · 试捏一次' : '连着捏'} · ${matTag(d)} · ${coreOf(d).label}${d.fill ? ' · 会爆浆' : ''}`; }
+function flowHint(m){ if (m.bought) return '捏爽了就往上一滑<small>在捏捏外面的空白处上滑，换一颗新的</small>';
+  const n = flowFreeLeft(); if (n) return `碰一下就开捏<small>今天还能免费 ${n} 颗 · 不想捏就上滑换一颗</small>`;
+  return S.coins >= FLOW_PRICE ? `捏这颗花 ${FLOW_PRICE} 币<small>你有 ${S.coins} 币 · 不想捏就上滑换一颗</small>` : `今天免费的捏完了<small>一颗 ${FLOW_PRICE} 币，你有 ${S.coins} · 签到能领</small>`; }
+function soloHint(){ const m = mode, h = $('hint');
+  h.innerHTML = m.kind === 'flow' ? flowHint(m)
+    : !m.shown ? `${m.bought ? '捏裂它，看看是谁' : `捏下去就开拆 · ${WAX_COST} 币`}<span class="vbar"><u></u></span>`
+    : `<span class="vbig${m.rare ? ' hid' : ''}">${m.rare ? '拆出稀有款！' : m.fresh ? '拆出一款没捏过的' : '拆出来啦'}</span><small>${m.rare ? '平时锁着的款 · ' : ''}捏到 100% 返 ${WAX_BACK} 币</small>`;
+  h.style.opacity = 1; }
+function soloBar(){ const m = mode, b = $('soloBar'); if (!m) return;
+  if (m.kind === 'flow'){ const got = S.flow.boxDay === today(), n = flowFreeLeft();
+    b.innerHTML = `<div class="finfo${got ? ' got' : ''}"><p><b>${n ? `免费还剩 ${n} 颗` : `${FLOW_PRICE} 币一颗 · 有 ${S.coins}`}</b><span>${got ? '今天的盲盒拿到了' : `再捏 ${FLOW_EVERY - S.flow.p} 颗掉盲盒`}</span></p><i class="fbar"><u style="width:${got ? 100 : S.flow.p / FLOW_EVERY * 100}%"></u></i></div><button type="button" class="primary" data-solo="next">下一颗 ↑</button>`; }
+  else b.innerHTML = (!m.shown ? `<button type="button" class="ghost grow" data-solo="reveal">直接揭晓${m.bought ? '' : ` · ${WAX_COST} 币`}</button>` : `<button type="button" class="primary grow" data-solo="again">再拆一颗 · ${WAX_COST} 币</button>`) + '<button type="button" class="ghost" data-solo="back">回店里</button>'; }
+// 首页两个小卡片下面那行字
+function tilesUI(){ const a = $('flowSub'), b = $('waxSub'), n = flowFreeLeft();
+  if (a){ a.textContent = n ? `今天免费 ${n} 颗` : `${FLOW_PRICE} 币一颗`; a.classList.toggle('mute', !n); }
+  if (b){ b.textContent = S.wax ? '有一颗还没拆完' : `${WAX_COST} 币 · 捏完返 ${WAX_BACK}`; b.classList.toggle('mute', !S.wax); } }
+// 第一次碰到这颗才扣：连着捏先用今天免费的，用完了扣捏币；蜡壳直接扣。扣不起就不让捏
+function soloPay(){ const m = mode; if (!m || m.bought) return true;
+  if (m.kind === 'flow'){
+    if (flowFreeLeft() > 0){ if (S.flow.day !== today()){ S.flow.day = today(); S.flow.used = 0; } S.flow.used++; }
+    else if (S.coins >= FLOW_PRICE) S.coins -= FLOW_PRICE;
+    else { toast(`今天免费的捏完了，这颗要 ${FLOW_PRICE} 币，签到能领`); return false; } }
+  else { if (S.coins < WAX_COST){ toast(`拆一颗要 ${WAX_COST} 币，还差 ${WAX_COST - S.coins}`); return false; }
+    S.coins -= WAX_COST; S.wax = { id: m.real.id, rare: m.rare }; }
+  m.bought = true; save(); coinsUI(); soloBar(); if (m.kind === 'wax') soloHint(); return true; }
+
+// 连着捏
+const flowFreeLeft = () => Math.max(0, FLOW_FREE - (S.flow.day === today() ? S.flow.used : 0));
+function flowPick(){ const rare = ITEMS.filter(d => locked(d) || lvLocked(d)), isRare = !!rare.length && Math.random() < FLOW_RARE;
+  const pool = isRare ? rare : ITEMS.filter(d => !locked(d) && !lvLocked(d)), unseen = pool.filter(d => !flowSeen.includes(d.id)), from = unseen.length ? unseen : pool;
+  const d = from[(Math.random() * from.length) | 0]; flowSeen.push(d.id); if (flowSeen.length > 24) flowSeen.shift(); return { kind: 'flow', d, rare: isRare, bought: false, counted: false, done: false }; }
+function startFlow(){ Snd.init(); Snd.click(); if (!flowFreeLeft() && S.coins < FLOW_PRICE){ toast(`今天免费的捏完了，一颗 ${FLOW_PRICE} 币，签到能领`); return; } openSolo(flowPick()); }
+// 换下一颗：旧的往上飞出去，新的从下面顶上来
+function flowGo(){ if (!mode || mode.kind !== 'flow' || flowAnim || !stage) return; flowAnim = true; Snd.add(); stage.fingers.clear(); $('sheet').hidden = true;
+  const y0 = stage.cy; let t0 = performance.now(), out = true;
+  const step = now => { if (!flowAnim || !mode || mode.kind !== 'flow') return; stage.lastTouch = stage.t; const t = Math.max(0, now - t0) / 1000;
+    if (out){ const k = Math.min(1, t / 0.17); stage.cy = y0 - k * k * (y0 + stage.R * 2.2); if (k >= 1){ mode = flowPick(); loadSolo(); stage.cy = y0 + stage.h * 0.6; out = false; t0 = now; } }
+    else { const k = Math.min(1, t / 0.3), e = 1 + 2.2 * Math.pow(k - 1, 3) + 1.2 * Math.pow(k - 1, 2); stage.cy = y0 + (1 - e) * stage.h * 0.6; if (k >= 1){ stage.cy = y0; flowAnim = false; Snd.tap(); return; } }
+    requestAnimationFrame(step); };
+  requestAnimationFrame(step); }
+// 捏裂了一些才算进掉盲盒的进度
+function flowCount(){ mode.counted = true;
+  if (S.flow.boxDay !== today()){ S.flow.p++; if (S.flow.p >= FLOW_EVERY){ S.flow.p = 0; S.flow.boxDay = today(); S.bbTk++; setTimeout(() => Snd.chime(4), 150); toast('掉了一个盲盒！回首页免费开'); } save(); bbUI(); }
+  soloBar(); }
+
+// 拆蜡壳
+function waxPick(){ const rare = ITEMS.filter(d => locked(d) || lvLocked(d)), isRare = !!rare.length && Math.random() < WAX_RARE;
+  const pool = isRare ? rare : ITEMS.filter(d => !locked(d) && !lvLocked(d)), unplayed = pool.filter(d => !S.met.includes(d.id)), from = unplayed.length && Math.random() < 0.6 ? unplayed : pool;
+  return { id: from[(Math.random() * from.length) | 0].id, rare: isRare }; }
+function startWax(){ Snd.init(); Snd.click(); const kept = S.wax && byId[S.wax.id] ? S.wax : null;
+  if (!kept && S.coins < WAX_COST){ toast(`拆一颗要 ${WAX_COST} 币，还差 ${WAX_COST - S.coins}，签到能领`); return; }
+  const w = kept || waxPick(), real = byId[w.id];
+  openSolo({ kind: 'wax', d: window.CP.veilDef(real, w.rare), real, rare: !!w.rare, fresh: !S.met.includes(real.id), bought: !!kept, shown: false, done: false }); }
+function onReveal(real){ const m = mode; if (!m || m.kind !== 'wax' || m.shown) return; m.shown = true; m.d = real; $('stage').style.setProperty('--tint', real.tint); $('lightBtn').hidden = !real.glow; lightUI();
+  S.wax = null; save(); bbUI(); setTimeout(() => Snd.chime(m.rare ? 6 : 3), 120); soloHead(); soloHint(); soloBar(); sideUI(); }
+
+function soloDone(st){ const m = mode, d = m.d, wax = m.kind === 'wax', again = m.done || !!(stage && stage.rwUsed); m.done = true;
+  const reward = wax && !again ? WAX_BACK : 0, first = wax && !S.met.includes(d.id); if (first) S.met.push(d.id);   // 连着捏的不进图鉴
+  const lvr = LV.add(S, LV.gain(st, { first, again }), ITEMS); S.coins += lvr.coins + reward;
+  if (lvr.to > lvr.from){ stage && stage.setPerks(LV.perks(lvr.to)); bagList(); setTimeout(() => Snd.chime(4), 1300); }
+  if (!again) S.played++; S.best = Math.max(S.best, st.combo | 0); lastRun = { d, st }; save(); coinsUI();
+  if (reward) setTimeout(() => Snd.coin(), 350);
+  if (!wax){ soloBar(); setTimeout(() => { if (mode === m) toast(lvr.to > lvr.from ? `升到 Lv.${lvr.to} 了 +${lvr.coins} 捏币` : '捏酥了！往上滑，换下一颗'); }, 500); return; }   // 连着捏不弹结算
+  $('hint').style.opacity = 0; renderSheet({ wax: true, done: true }, d, st, reward, lvr); }
+// 连着捏时，手指在捏捏外面的空白处往上滑 = 换下一颗（在捏捏上滑还是照常捏）
+const nearDough = (x, y) => { const dx = (x - stage.cx) / (stage.R * 1.12), dy = (y - stage.cy) / (stage.R * 0.98); return dx * dx + dy * dy < 1 || stage.onDough(x, y); };
+function bindSolo(){
+  $('flowCard').addEventListener('click', startFlow);
+  $('waxCard').addEventListener('click', startWax);
+  $('soloBar').addEventListener('click', e => { const b = e.target.closest('[data-solo]'); if (!b) return; const k = b.dataset.solo; Snd.init();
+    if (k === 'next') flowGo(); else if (k === 'reveal'){ Snd.click(); if (stage && soloPay()) stage.unveil(); }
+    else if (k === 'again'){ closeStage(); startWax(); } else closeStage(); });
+  $('stage').addEventListener('pointerdown', e => { if (!mode || e.target !== $('cv') || !stage) return;
+    if (flowAnim){ e.stopPropagation(); return; }
+    const r = $('cv').getBoundingClientRect(), on = nearDough(e.clientX - r.left, e.clientY - r.top);
+    if (mode.kind === 'flow' && !on){ e.stopPropagation(); Snd.init(); $('sheet').hidden = true; swipe = { id: e.pointerId, x: e.clientX, y: e.clientY }; return; }
+    if (!mode.bought){ Snd.init(); if (!on || !soloPay()) e.stopPropagation(); } }, true);
+  addEventListener('pointermove', e => { if (!swipe || e.pointerId !== swipe.id) return; const up = swipe.y - e.clientY; if (up > 60 && Math.abs(e.clientX - swipe.x) < up){ swipe = null; flowGo(); } }, true);
+  for (const k of ['pointerup', 'pointercancel']) addEventListener(k, e => { if (swipe && e.pointerId === swipe.id) swipe = null; }, true); }
+
 function loadCurrent(){ const q = S.queue[S.qi]; if (!q) return closeStage(); const d = byId[q.id];
   stage.load(d); $('stage').style.setProperty('--tint', d.tint); $('lightBtn').hidden = !d.glow; lightUI(); bagUI(); sideUI();
   $('nowName').textContent = d.name;
@@ -477,7 +585,7 @@ function bagUI(){ const d = stage && stage.def, forced = d && d.bag, id = forced
   $('bagPick').querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', b.dataset.b === id)); }
 // 冻一下 / 倒放复原：倒放、慢动作回放的时候先藏起来；冻着的时候不用再冻；捏过才有得倒放
 function sideUI(){ if (!stage) return; const busy = !!(stage.rw || stage.replay); $('stage').classList.toggle('busy', busy);
-  $('frzBtn').hidden = busy || stage.frozen(); $('rwBtn').hidden = busy || !stage.canRewind(); }
+  $('frzBtn').hidden = busy || stage.frozen() || !!(mode && mode.kind === 'wax' && !mode.shown); $('rwBtn').hidden = busy || !stage.canRewind(); }
 function doRewind(){ if (!stage || !stage.rewind()) return; $('sheet').hidden = true; $('hint').style.opacity = 0; }
 function onRewound(){ $('hint').innerHTML = `又是完整的一颗了<small>每颗只能倒放一次 · 这遍捏完不返捏币</small>`; $('hint').style.opacity = 1; }
 // 关灯：夜光款在黑暗里发光，越捏越亮
@@ -494,11 +602,16 @@ function setBag(id, quiet){ if (!BAGS[id] || bagLocked(id)) return; S.bag = id; 
 function next(){ if (!left()){ closeStage(); return; } const i = nextUndone(); if (i < 0) return; S.qi = i; save(); loadCurrent(); }
 
 function onMilestone(i){ const r = $('ring'); r.classList.remove('pulse'); void r.offsetWidth; r.classList.add('pulse'); }
-function onTouch(){ $('hint').style.opacity = 0; $('sheet').hidden = true; const q = S.queue[S.qi]; if (q && !q.used){ q.used = true; save(); } }
+function onTouch(){ $('sheet').hidden = true; if (mode){ if (mode.kind === 'flow'){ $('hint').style.opacity = 0; if (!mode.counted && !flowAnim && stage.presses >= 10) flowCount(); } else veilBar(); return; } $('hint').style.opacity = 0; const q = S.queue[S.qi]; if (q && !q.used){ q.used = true; save(); } }
 function onProgress(pct){ const v = Math.min(1, (1 - pct / 100) / 0.9);
   $('shellPct').textContent = Math.round(v * 100); $('ringArc').setAttribute('stroke-dashoffset', (157.1 * (1 - v)).toFixed(1));
-  $('ringArc').setAttribute('stroke', v >= 1 ? '#ff4f7b' : '#1d1d1f'); }
-function onDone(st){ const q = S.queue[S.qi], d = byId[q.id], ch = q.ch, win = !!ch && st.combo > ch.c, again = q.done || !!(stage && stage.rwUsed);
+  $('ringArc').setAttribute('stroke', v >= 1 ? '#ff4f7b' : '#1d1d1f');
+  if (!mode) return;
+  if (mode.kind === 'flow'){ if (!mode.counted && !flowAnim && pct <= 90) flowCount(); }
+  else veilBar(); }
+function veilBar(){ if (!mode || mode.kind !== 'wax' || mode.shown || !stage) return; const u = $('hint').querySelector('.vbar u'); if (u) u.style.width = (stage.veilPct() * 100).toFixed(0) + '%'; }
+function onDone(st){ if (mode) return soloDone(st);
+  const q = S.queue[S.qi], d = byId[q.id], ch = q.ch, win = !!ch && st.combo > ch.c, again = q.done || !!(stage && stage.rwUsed);
   // 挑战局是免费的：赢了给 30，输了也给 10；别的照旧返六成；倒放复原后再捏一遍的不返
   const reward = again || q.blind ? 0 : ch ? (win ? 30 : 10) : d.diy ? (typeof q.paid === 'number' ? Math.round(q.paid * 0.6) : Math.min(20, Math.round(d.price * 0.6))) : Math.round(d.price * 0.6);
   const first = !d.diy && !S.met.includes(d.id); if (first) S.met.push(d.id);
@@ -507,14 +620,14 @@ function onDone(st){ const q = S.queue[S.qi], d = byId[q.id], ch = q.ch, win = !
   S.coins += reward; q.done = true; if (!again) S.played++; S.best = Math.max(S.best, st.combo | 0); if (!again){ run.n++; run.coins += reward; } lastRun = { d, st }; save(); coinsUI(); markTray();
   if (reward) setTimeout(() => Snd.coin(), 350);
   renderSheet(q, d, st, reward, lvr); }
-function renderSheet(q, d, st, reward, lvr){ const ch = q.ch, win = !!ch && st.combo > ch.c, last = !left(), sh = $('sheet'); sh.hidden = false;
+function renderSheet(q, d, st, reward, lvr){ const ch = q.ch, win = !!ch && st.combo > ch.c, last = !!q.wax || !left(), sh = $('sheet'); sh.hidden = false;
   const thank = S.from && !S.thanked;
-  sh.innerHTML = `<h3>${ch ? (win ? `赢了 ${esc(ch.n)}！` : `差一点，没赢 ${esc(ch.n)}`) : last ? '这一篮全捏酥了' : '捏酥了'}</h3>
+  sh.innerHTML = `<h3>${ch ? (win ? `赢了 ${esc(ch.n)}！` : `差一点，没赢 ${esc(ch.n)}`) : last && !q.wax ? '这一篮全捏酥了' : '捏酥了'}</h3>
     ${ch ? `<p class="vs"><span>你<b class="num">×${st.combo}</b></span><i>VS</i><span>${esc(ch.n)}<b class="num">×${ch.c}</b></span></p>` : ''}
     <div class="stats"><span><b>${st.cracks}</b>道裂纹</span><span><b>×${st.combo}</b>最高连击</span><span><b>${st.peels}</b>片掉皮</span>${st.fill ? `<span><b>${st.popped ? '爆了' : '还没'}</b>${st.popped ? st.fill + '浆' : '爆浆'}</span>` : ''}${st.beads ? `<span><b>${st.beads}</b>颗蹦出来</span>` : ''}<span><b>${st.secs}</b>秒</span></div>
     ${lvr ? xpBlock(lvr) : ''}
-    <div class="reward">${reward ? `<span class="pill num"><i class="coin"></i>+${reward}</span>` : `<span class="soft">${q.blind ? '收纳盒里取出来的，不返捏币' : '重捏的不返捏币'}</span>`}${last && run.n > 1 ? `<span class="soft">这篮 ${run.n} 颗，共返 ${run.coins}</span>` : ''}
-      <button class="primary" type="button" data-sh="next">${last ? (q.blind ? '回收纳盒' : '回店里') : '下一颗'}</button></div>
+    <div class="reward">${reward ? `<span class="pill num"><i class="coin"></i>+${reward}</span>` : `<span class="soft">${q.blind ? '收纳盒里取出来的，不返捏币' : '重捏的不返捏币'}</span>`}${!q.wax && last && run.n > 1 ? `<span class="soft">这篮 ${run.n} 颗，共返 ${run.coins}</span>` : ''}
+      <button class="primary" type="button" data-sh="${q.wax ? 'again' : 'next'}">${q.wax ? `再拆一颗 · ${WAX_COST} 币` : last ? (q.blind ? '回收纳盒' : '回店里') : '下一颗'}</button></div>
     ${thank ? `<button class="primary pink wide" type="button" data-sh="thank">给 ${esc(S.from.name)} 回礼 · Ta 能领 40 捏币</button>` : ''}
     ${stage && stage.canRewind() ? '<button class="ghost wide rwbtn" type="button" data-sh="rw">' + RW_I + '倒放复原 · 变回完整一颗（每颗一次）</button>' : ''}
     <div class="share"><button type="button" class="ghost" data-sh="post">晒战绩${shareLeft() ? '<em>+10</em>' : ''}</button>${d.bb ? '' : `<button type="button" class="ghost" data-sh="dare">${ch ? '回敬挑战' : '发起挑战'}</button><button type="button" class="ghost" data-sh="gift">${d.diy ? '发给朋友捏爆它<em>免费</em>' : '送好友一颗' + (giftFree() ? '<em>免费</em>' : '')}</button>`}</div>
@@ -522,6 +635,7 @@ function renderSheet(q, d, st, reward, lvr){ const ch = q.ch, win = !!ch && st.c
     ${st.fill && !st.popped ? '<p class="soft">还没爆浆！接着捏，憋足了劲就会爆。</p>' : ''}`;
   sh.onclick = e => { const b = e.target.closest('[data-sh]'); if (!b) return; const k = b.dataset.sh; Snd.init();
     if (k === 'next'){ const back = !!q.blind && !left(); next(); if (back) setTimeout(openStock, 80); }
+    else if (k === 'again'){ closeStage(); startWax(); }
     else if (k === 'rw') doRewind();
     else if (k === 'remake'){ const R = DIY.parse(d.id); closeStage(); if (R) MAKER.open({ R, view: 'confirm', edit: true }); }
     else if (k === 'post' || k === 'dare') postRun(k);
@@ -545,7 +659,7 @@ function start(saved){
   if (inbox && inbox.coin) setTimeout(() => { const c = $('coinBtn'); c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); }, 300);
   MAKER.init({ bagLocked, diyFree, coins: () => S.coins, recent: () => S.recipes, toast, earn: openEarn, start: diyStart, share: shareRecipe });
   $('mkCard').addEventListener('click', () => { Snd.init(); Snd.click(); MAKER.open(); });
-  bindBB();
+  bindBB(); bindSolo();
   $('goBtn').addEventListener('click', go);
   $('clearBtn').addEventListener('click', () => { S.basket = {}; renderShop(); save(); });
   $('randBtn').addEventListener('click', randomPick);
@@ -576,8 +690,9 @@ function start(saved){
   addEventListener('keydown', e => {
     if (e.key === 'Escape' && openModals().length){ closeModal(openModals().pop().id); return; }
     if ($('stage').hidden || !stage || openModals().length) return;
-    if (e.code === 'Space' && !e.repeat && !e.target.closest('button')){ e.preventDefault(); stage.keyPress(true); }
+    if (e.code === 'Space' && !e.repeat && !e.target.closest('button')){ e.preventDefault(); if (mode && !soloPay()) return; stage.keyPress(true); }
     else if (/^[1-5]$/.test(e.key)) setGesture(Object.keys(GEST)[+e.key - 1]);
+    else if (e.key === 'ArrowUp' && mode && mode.kind === 'flow'){ e.preventDefault(); flowGo(); }
     else if (e.key === 'Escape') closeStage(); });
   addEventListener('keyup', e => { if (e.code === 'Space' && stage) stage.keyPress(false); });
   window.claude?.hot?.snapshot?.(() => S); }
